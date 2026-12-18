@@ -29,21 +29,22 @@ To check the app and preview its static production build:
 
 ```sh
 bun run check
-bun run build
 bun run preview
 ```
+
+`bun run check` runs strict type checking, tests and the production build. Run `bun run typecheck` to check the Svelte interface, browser modules, worker, configuration and tests without building. Run `bun run build` to build only.
 
 The build writes `dist/`. Serve the build over HTTP rather than opening `index.html` directly, because conversion uses a browser module worker.
 
 ## Understand the renderer
 
-[The renderer](src/renderer.js) samples the original image into an eight-dot character grid, diffuses quantisation error across that grid, and fits source-dependent colour to each chosen character. [Font calibration](src/font.js) measures the actual browser font before rendering, so character shapes and shading can vary between platforms. System fonts are not redistributed.
+[The renderer](src/renderer.ts) samples the original image into an eight-dot character grid, diffuses quantisation error across that grid, and fits source-dependent colour to each chosen character. [Font calibration](src/font.ts) measures the actual browser font before rendering, so character shapes and shading can vary between platforms. System fonts are not redistributed.
 
-[Image decoding](src/image.js), [worker requests](src/worker.js) and [exports](src/export.js) remain separate from the Svelte interface. Run `bun run test` for the synthetic reference fixtures and the input, worker and export checks in [`tests/`](tests/).
+[Image decoding](src/image.ts), [worker requests](src/worker.ts) and [exports](src/export.ts) remain separate from the Svelte interface. Run `bun run test` for the synthetic reference fixtures and the input, worker and export checks in [`tests/`](tests/).
 
 ## Publish the static build
 
-The [CI workflow](.github/workflows/ci.yml) checks pull requests, `staging` and `main`. A push to `main`, or a manual run on `main`, publishes `dist/` only after dependency installation, managed-kit verification, source checks, tests and the production build pass. Pull requests and `staging` do not deploy.
+The [CI workflow](.github/workflows/ci.yml) checks pull requests, `staging` and `main`. A push to `main`, or a manual run on `main`, publishes `dist/` only after dependency installation, managed-kit verification, strict type checking, tests and the production build pass. Pull requests and `staging` do not deploy.
 
 In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source. The deployment uses the `github-pages` environment; its successful run reports the site URL. Follow [GitHub’s Pages publishing-source guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) for account and repository requirements.
 

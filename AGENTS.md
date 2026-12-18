@@ -16,12 +16,13 @@ The [organisation map](https://github.com/unset-sh/.github/blob/main/MAP.md) rec
 - Keep source pixels and filenames in browser memory. File opening, conversion and export work without an account or image-upload endpoint; use synthetic pictures in committed tests.
 - Preserve the accepted density and colour formulas through the reference fixtures. Measure actual font masks for geometry and glyph fitting; intentional rendering changes need visual review as well as tests.
 - Use Svelte for reactive presentation and native browser controls, module workers, Canvas and Blob APIs for their existing responsibilities. Keep conversion independent of the browser, and decoding, font calibration and exports separate from the interface.
+- Keep authored code in strict TypeScript, including Svelte scripts, configuration and tests. Narrow unknown inputs and fix diagnostics with precise types; do not introduce `any`, type-check suppressions or disabled library checking. Preserve the separate browser, worker and Node checking environments.
 - Bound decoded and working images, dispose of abandoned decoding resources and discard obsolete worker results. An export must represent the current completed conversion.
 - PNG preserves the rendered appearance; SVG and text depend on the viewer's fonts. This is visual character art, not a translation into readable Braille.
 - Retain the owner's 72-hour third-party release-age cutoff in `bunfig.toml` and scripts-disabled installs. This app follows that explicit choice instead of the seven-day default in the copied organisation rule.
 
 ## Verify changes
 
-Run the repository's `check` script and `bun .claude/agent-kit/sync.mjs --check`. For UI or export changes, also inspect the built page in both themes, with keyboard controls and a narrow layout; report any browser checks that could not run.
+Run `bun run typecheck` while editing and the repository's full `check` script before handoff, plus `bun .claude/agent-kit/sync.mjs --check`. For UI or export changes, also inspect the built page in both themes, with keyboard controls and a narrow layout; report any browser checks that could not run.
 
 Managed files under `.claude/rules/org/`, `.claude/skills/org-*/`, `.claude/agents/org-*` and `.claude/agent-kit/` must match their lock byte for byte. Keep formatters off those paths; use [org-kit-update](.claude/skills/org-kit-update/SKILL.md) for an authorised update.
