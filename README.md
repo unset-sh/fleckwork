@@ -46,7 +46,7 @@ The build writes `dist/`. Serve the build over HTTP rather than opening `index.h
 
 ## Publish the static build
 
-The [CI workflow](.github/workflows/ci.yml) checks pull requests, `staging` and `main`. A push to `main`, or a manual run on `main`, publishes `dist/` only after dependency installation, managed-kit verification, strict type checking, tests and the production build pass. Pull requests and `staging` do not deploy.
+The [CI workflow](.github/workflows/ci.yml) checks pull requests, `staging` and `main`. A push to `main`, or a manual run on `main`, publishes `dist/` only after dependency installation, strict type checking, tests and the production build pass. Pull requests and `staging` do not deploy.
 
 In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source. The deployment uses the `github-pages` environment; its successful run reports the site URL. Follow [GitHub’s Pages publishing-source guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) for account and repository requirements.
 
