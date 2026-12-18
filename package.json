@@ -10,7 +10,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.app.json --threshold warning --fail-on-warnings && tsc -p tsconfig.worker.json && tsc -p tsconfig.tooling.json",
+    "typecheck": "svelte-check --tsconfig ./config/tsconfig.app.json --threshold warning --fail-on-warnings && tsc -p config/tsconfig.worker.json && tsc -p config/tsconfig.tooling.json",
     "test": "bun test",
     "check": "bun run typecheck && bun run test && bun run build"
   },

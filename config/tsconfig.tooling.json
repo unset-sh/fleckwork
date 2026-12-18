@@ -1,5 +1,5 @@
 {
-  "extends": "./tsconfig.base.json",
+  "extends": "../tsconfig.json",
   "compilerOptions": {
     "lib": [
       "ES2022",
@@ -11,8 +11,8 @@
     ]
   },
   "include": [
-    "*.ts",
-    "scripts/**/*.ts",
-    "tests/**/*.ts"
+    "../*.ts",
+    "../scripts/**/*.ts",
+    "../tests/**/*.ts"
   ]
 }
