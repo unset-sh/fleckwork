@@ -38,6 +38,8 @@ bun run preview
 
 The build writes `dist/`. Serve the build over HTTP rather than opening `index.html` directly, because conversion uses a browser module worker.
 
+Shared compiler options live in [`tsconfig.json`](tsconfig.json). The separate browser, worker and Bun tooling configurations live in [`config/`](config/).
+
 ## Understand the renderer
 
 [The renderer](src/lib/renderer.ts) samples the original image into an eight-dot character grid, diffuses quantisation error across that grid, and fits source-dependent colour to each chosen character. [Font calibration](src/lib/font.ts) measures the actual browser font before rendering, so character shapes and shading can vary between platforms. System fonts are not redistributed.
@@ -48,7 +50,7 @@ Run `bun test` for the `tests/*.test.ts` checks. Synthetic reference data lives 
 
 ## Publish the static build
 
-The [CI workflow](.github/workflows/ci.yml) checks pull requests, `staging` and `main`. A push to `main`, or a manual run on `main`, publishes `dist/` only after dependency installation, strict type checking, tests and the production build pass. Pull requests and `staging` do not deploy.
+The [CI workflow](.github/workflows/ci.yml) uses the shared Bun check for dependency installation, strict type checking, tests and the production build. A push to `main`, or a manual run on `main`, publishes that checked `dist/` artifact to Pages. Pull requests and `staging` do not deploy.
 
 In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source. The deployment uses the `github-pages` environment; its successful run reports the site URL. Follow [GitHub’s Pages publishing-source guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) for account and repository requirements.
 
