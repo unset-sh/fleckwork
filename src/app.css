@@ -37,13 +37,16 @@ h1 { font-size: 25px; font-weight: 650; letter-spacing: -.035em; line-height: 1.
 .button.primary:not(:disabled):hover { opacity: .85; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 256px; gap: 24px; align-items: start; }
 .preview-panel { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 3px 16px rgb(0 0 0 / .04), 0 1px 2px rgb(0 0 0 / .03); min-width: 0; }
+.preview-panel.is-file-drag { border-color: var(--focus); }
 .preview-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; min-height: 56px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .file-label { font-size: 13px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; flex: 1 1 180px; min-width: 0; }
 .view-picker { display: flex; flex: 0 0 auto; gap: 4px; border: 0; padding: 0; margin: 0; font-size: 13px; }
 .view-picker label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 8px; border-radius: 7px; }
 .view-picker:not(:disabled) label:hover, .view-picker label:has(input:checked) { background: var(--hover); }
 .view-picker input { margin: 0; }
-.preview-stage { min-height: 480px; display: grid; place-items: center; background: var(--canvas); padding: 20px; }
+.preview-stage { position: relative; min-height: 480px; display: grid; place-items: center; background: var(--canvas); padding: 20px; }
+.drop-hint { position: absolute; inset-block-start: 20px; inset-inline: 16px; display: flex; justify-content: center; pointer-events: none; }
+.drop-hint span { max-width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--foreground); font-size: 13px; line-height: 1.5; text-align: center; box-shadow: 0 2px 8px rgb(0 0 0 / .08); }
 .preview-stage canvas { display: block; max-width: 100%; width: auto; height: auto; max-height: 70vh; object-fit: contain; }
 .preview-stage canvas[hidden] { display: none; }
 .empty-state { max-width: 34ch; text-align: center; padding: 56px 0; }
