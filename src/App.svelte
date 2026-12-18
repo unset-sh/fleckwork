@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { buildFontMasks, FONT_FAMILY } from './font.ts';
-  import { decodeImage } from './image.ts';
-  import type { DecodedImage } from './image.ts';
-  import { drawBraille, exportPNG, exportSVG, exportText, downloadBlob } from './export.ts';
-  import type { ExportOptions } from './export.ts';
-  import { isRenderResponse, isShadeLevels, SHADE_LEVELS } from './types.ts';
-  import type { Background, BrailleImage, ExportFormat, RenderRequest, ShadeLevels } from './types.ts';
+  import { buildFontMasks, FONT_FAMILY } from './lib/font.ts';
+  import { decodeImage } from './lib/image.ts';
+  import type { DecodedImage } from './lib/image.ts';
+  import { drawBraille, exportPNG, exportSVG, exportText, downloadBlob } from './lib/export.ts';
+  import type { ExportOptions } from './lib/export.ts';
+  import { isRenderResponse, isShadeLevels, SHADE_LEVELS } from './lib/types.ts';
+  import type { Background, BrailleImage, ExportFormat, RenderRequest, ShadeLevels } from './lib/types.ts';
 
   let picker = $state<HTMLInputElement>();
   let canvas = $state<HTMLCanvasElement>();
@@ -109,7 +109,7 @@
       const { masks } = await buildFontMasks(characterSize);
       if (ticket !== revision) return;
       const rgba = image.rgba.slice();
-      worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('./workers/render.worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = (event: MessageEvent<unknown>) => {
         if (ticket !== revision) return;
         const response = event.data;

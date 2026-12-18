@@ -17,13 +17,13 @@ browser-only Svelte and Vite application, licensed AGPL-3.0-only.
   and discard obsolete worker results. Export only the current completed conversion.
 - Preserve PNG appearance and the documented font dependence of SVG and text exports. This is
   visual character art, not a translation into readable Braille.
-- Preserve pinned dependencies and runtimes, the root lockfile, scripts-disabled installs and
+- Preserve pinned dependencies and Bun, the root lockfile, scripts-disabled installs and
   the 72-hour third-party release-age cutoff. Preserve licence and third-party notices.
 - Keep tool-specific agent configuration, generated reports and working notes out of the repository.
 
 ## Verify
 
-Use the versions in `.bun-version` and `.node-version`.
+Use the Bun version in `.bun-version`. Scripts and tests run with Bun.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts --minimum-release-age=259200

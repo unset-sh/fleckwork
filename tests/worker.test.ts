@@ -1,15 +1,15 @@
-import test from 'node:test';
+import {test} from 'bun:test';
 import assert from 'node:assert/strict';
-import {isRenderResponse} from '../src/types.ts';
-import {globals} from './globals.ts';
-import {reference,base} from './reference.ts';
+import {isRenderResponse} from '../src/lib/types.ts';
+import {globals} from './helpers/globals.ts';
+import {reference,base} from './helpers/reference.ts';
 
-test('module worker ignores invalid envelopes, correlates output and sends generic failures',async t=>{
+test.serial('module worker ignores invalid envelopes, correlates output and sends generic failures',async()=>{
   const messages:unknown[]=[];
   let receive:(event:{data:unknown})=>void=()=>{throw new Error('Worker did not register a message listener.');};
-  globals(t,{self:{addEventListener(type:string,listener:(event:{data:unknown})=>void){assert.equal(type,'message');receive=listener;},postMessage(message:unknown){messages.push(message);}}});
-  // A runtime URL keeps the worker-only environment separate from the Node/DOM checker.
-  const workerURL=new URL('../src/worker.ts',import.meta.url);
+  globals({self:{addEventListener(type:string,listener:(event:{data:unknown})=>void){assert.equal(type,'message');receive=listener;},postMessage(message:unknown){messages.push(message);}}});
+  // A runtime URL keeps the worker-only environment separate from the Bun/DOM checker.
+  const workerURL=new URL('../src/workers/render.worker.ts',import.meta.url);
   await import(workerURL.href);
   for(const data of [null,{}, {type:'other',id:1},{type:'render',id:-1},{type:'render',id:NaN},{type:'render',id:Number.MAX_SAFE_INTEGER+1}])receive({data});
   assert.equal(messages.length,0);
