@@ -26,6 +26,8 @@
   let filename = $state('');
   let status = $state('');
   let error = $state('');
+  let dragging = $state(false);
+  let dragDepth = 0;
   let result = $state.raw<BrailleImage | null>(null);
   let worker: Worker | undefined;
   let controller: AbortController | undefined;
@@ -173,6 +175,8 @@
   }
 
   function drop(event: DragEvent): void {
+    resetDrag();
+    if (!hasFiles(event)) return;
     event.preventDefault();
     const files = event.dataTransfer?.files;
     if (files?.length !== 1) {
@@ -180,6 +184,68 @@
       return;
     }
     openFile(files[0]);
+  }
+
+  // MDN DataTransfer.files: file contents are available only on drop/paste.
+  function hasFiles(event: DragEvent): boolean {
+    return event.dataTransfer?.types.includes('Files') ?? false;
+  }
+
+  function resetDrag(): void {
+    dragDepth = 0;
+    dragging = false;
+  }
+
+  function dragEnter(event: DragEvent): void {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepth++;
+    dragging = true;
+  }
+
+  function dragOver(event: DragEvent): void {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+  }
+
+  function dragLeave(): void {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) resetDrag();
+  }
+
+  function guardFileDrag(event: DragEvent): void {
+    if (event.defaultPrevented || !hasFiles(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+  }
+
+  function guardFileDrop(event: DragEvent): void {
+    resetDrag();
+    if (hasFiles(event)) event.preventDefault();
+  }
+
+  function paste(event: ClipboardEvent): void {
+    if (event.defaultPrevented) return;
+    const target = event.target;
+    if (target instanceof Element) {
+      const editable = target.closest('textarea, [contenteditable]');
+      if (editable instanceof HTMLTextAreaElement || (editable instanceof HTMLElement && editable.isContentEditable)) return;
+      const input = target.closest('input');
+      if (input instanceof HTMLInputElement && !['range', 'radio', 'checkbox', 'button', 'submit', 'reset', 'file', 'image', 'color', 'hidden'].includes(input.type)) return;
+    }
+    // Native paste uses the event's files; no clipboard permission or HTML/URL reads.
+    const images = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith('image/'));
+    if (images.length === 0) return;
+    event.preventDefault();
+    if (images.length !== 1) {
+      error = 'Choose one picture at a time.';
+      return;
+    }
+    const image = images[0];
+    if (!image) return;
+    // ASVS 2.2.1 / 5.2.1 / 5.2.2 / 5.2.6: every path reuses decoding validation.
+    void openFile(image.name ? image : new File([image], 'image.png', { type: image.type }));
   }
 
   function changeShades(value: string): void {
@@ -198,6 +264,8 @@
   }
 </script>
 
+<svelte:window onpaste={paste} ondragover={guardFileDrag} ondrop={guardFileDrop} ondragend={resetDrag} onblur={resetDrag} onkeydown={(event) => { if (event.key === 'Escape') resetDrag(); }} ondragleave={(event) => { if (event.relatedTarget === null && (event.target === document.documentElement || event.target === document.body || event.target === document)) resetDrag(); }} />
+
 <svelte:head><meta name="description" content="Turn pictures into detailed Braille character art. Images are processed in your browser." /></svelte:head>
 
 <div class="app-shell">
@@ -211,7 +279,7 @@
   </header>
 
   <main class="workspace">
-    <section class="preview-panel" aria-label="Image preview" aria-busy={busy}>
+    <section class={['preview-panel', { 'is-file-drag': dragging }]} aria-label="Image preview" aria-busy={busy}>
       <div class="preview-toolbar">
         <span class="file-label">{filename || 'Preview'}</span>
         <fieldset class="view-picker" disabled={!hasImage}>
@@ -220,12 +288,13 @@
           <label><input type="radio" name="view" value="original" bind:group={view} />Original</label>
         </fieldset>
       </div>
-      <div class="preview-stage" role="region" aria-label="Picture drop area" ondragover={(event) => event.preventDefault()} ondrop={drop}>
+      <div class="preview-stage" role="region" aria-label="Picture drop area" ondragenter={dragEnter} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop}>
+        {#if dragging}<div class="drop-hint" aria-hidden="true"><span>{hasImage ? 'Drop to replace image' : 'Drop image here'}</span></div>{/if}
         {#if !hasImage}
           <div class="empty-state">
             <div class="braille-mark" aria-hidden="true">⠿⠄⢀⣾</div>
             <h2>Open a picture to begin</h2>
-            <p>Or drop it here.</p>
+            <p>Drop it here, or paste from your clipboard.</p>
             <p class="file-limits">PNG, JPEG or WebP · up to 10 MB and 40 megapixels</p>
           </div>
         {/if}

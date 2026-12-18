@@ -4,9 +4,11 @@ Fleckwork turns a local picture into coloured Unicode Braille character art. Ope
 
 ## Make an image
 
-1. Choose **Open image**, or drop one PNG, JPEG or WebP onto the preview.
+1. Choose **Open image**, or drag one PNG, JPEG or WebP onto the image preview.
 2. Adjust **Character size** and **Colour strength**. Open **More options** to change the shade levels.
 3. Compare **Braille** with **Original**, choose the export background and format, then select **Download**.
+
+You can also paste an image with **⌘V** on macOS or **Ctrl+V** on Windows and Linux when your browser supplies an image file. Pasting text or an image address does not import a picture. Use **Open image** with a keyboard or touch when image paste is unavailable.
 
 Files can be up to 10 MB and 40 megapixels. The browser checks the pixel limit after decoding, then reduces the working image to a maximum edge of 768 pixels. Character sizes range from 4 to 12 pixels; shade choices range from 4 to 256, plus continuous shading.
 
