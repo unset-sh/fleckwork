@@ -7,7 +7,6 @@
     ]
   },
   "include": [
-    "src/worker.ts",
     "src/**/*.worker.ts"
   ]
 }

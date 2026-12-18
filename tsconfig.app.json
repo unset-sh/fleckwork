@@ -16,7 +16,6 @@
     "src/**/*.svelte"
   ],
   "exclude": [
-    "src/worker.ts",
     "src/**/*.worker.ts"
   ]
 }

@@ -3,3 +3,9 @@ exact = true
 ignoreScripts = true
 linker = "isolated"
 minimumReleaseAge = 259200
+
+[run]
+bun = true
+
+[test]
+root = "./tests"

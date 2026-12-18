@@ -1,8 +1,8 @@
-import test from 'node:test';
+import {test} from 'bun:test';
 import assert from 'node:assert/strict';
-import {exportSVG,exportText,exportPNG,drawBraille} from '../src/export.ts';
-import type {BrailleImage} from '../src/types.ts';
-import {globals} from './globals.ts';
+import {exportSVG,exportText,exportPNG,drawBraille} from '../src/lib/export.ts';
+import type {BrailleImage} from '../src/lib/types.ts';
+import {globals} from './helpers/globals.ts';
 
 const result=():BrailleImage=>({width:8,height:12,columns:2,rows:2,cellWidth:4,cellHeight:6,cells:[{row:0,column:0,glyph:'⠁',rgb:[10,20,30],dotCount:1},{row:0,column:1,glyph:'⠀',rgb:[0,0,0],dotCount:0},{row:1,column:0,glyph:'⣿',rgb:[240,120,10],dotCount:8},{row:1,column:1,glyph:'⡀',rgb:[30,40,50],dotCount:1}],text:'untrusted cached text is not the export source'});
 
@@ -48,7 +48,7 @@ test('SVG measures each unique visible glyph once and never measures blank cells
   assert.deepEqual(measured,['⠁','⣿']);
 });
 
-test('SVG rejects unavailable and invalid font measurements rather than inventing widths',()=>{
+test.serial('SVG rejects unavailable and invalid font measurements rather than inventing widths',()=>{
   for(const advance of [0,-1,NaN,Infinity,undefined,'4.84'])assert.throws(()=>Reflect.apply(exportSVG,undefined,[result(),{measureGlyphWidth:()=>advance}]),/invalid glyph metrics/);
   for(const measureGlyphWidth of [null,3,{}])assert.throws(()=>Reflect.apply(exportSVG,undefined,[result(),{measureGlyphWidth}]),TypeError);
   assert.throws(()=>exportSVG(result()),/needs browser font metrics/);
@@ -77,8 +77,8 @@ test('Canvas integration clears transparency and draws actual glyph text',()=>{
   assert.deepEqual(calls.filter(call=>call[0]==='fillText').map(call=>call[1]),['⠁','⣿','⡀']);
 });
 
-test('failed PNG encoding reports a recoverable error',async t=>{
+test.serial('failed PNG encoding reports a recoverable error',async()=>{
   const ctx=new Proxy({}, {get:()=>()=>{},set:()=>true});
-  globals(t,{document:{createElement:()=>({getContext:()=>ctx,toBlob:(callback:(value:Blob|null)=>void)=>callback(null)})}});
+  globals({document:{createElement:()=>({getContext:()=>ctx,toBlob:(callback:(value:Blob|null)=>void)=>callback(null)})}});
   await assert.rejects(exportPNG(result()),/PNG export failed/);
 });

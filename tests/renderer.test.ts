@@ -1,8 +1,8 @@
-import test from 'node:test';
+import {test} from 'bun:test';
 import assert from 'node:assert/strict';
-import {renderBraille} from '../src/renderer.ts';
-import type {RenderInput} from '../src/types.ts';
-import {reference,masksFor,base} from './reference.ts';
+import {renderBraille} from '../src/lib/renderer.ts';
+import type {RenderInput} from '../src/lib/types.ts';
+import {reference,masksFor,base} from './helpers/reference.ts';
 
 for(const fixture of reference.cases){
   test(`accepted rendering: ${JSON.stringify(fixture.options)}`,()=>{
