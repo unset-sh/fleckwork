@@ -1,10 +1,11 @@
+import type { RenderInput, BrailleImage, RGB, Theme } from './types.ts';
 /**
  * Copyright (c) 2026 Alex (Undefined6799)
  * Selected Braille image renderer: fixed density shoulder 0.65, original source guard,
  * fractional-area sampling, global serpentine diffusion and source-dependent RGB ink.
  * No network, environment, clock, font lookup or browser dependency in this module.
  */
-const clamp = value => Math.max(0, Math.min(1, value));
+const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const BIT_ROWS = [[0, 3], [1, 4], [2, 5], [6, 7]];
 const CHARACTER_FORMULA = Object.freeze({minimumExpectedDots:1,strongRegionProbability:0.5});
 const SHADES = [4,8,16,32,64,128,256];
@@ -13,9 +14,8 @@ const SHADES = [4,8,16,32,64,128,256];
  * Convert bounded source RGBA into a complete, row-major grid.
  * Alpha is applied once independently in geometry selection and ink fitting;
  * it is never baked into the source buffer or applied again while drawing.
- * @param {{rgba:Uint8Array|Uint8ClampedArray,width:number,height:number,characterSize?:number,shadeLevels?:number|'continuous',colorStrength?:number,theme?:'dark'|'light',masks:ArrayLike<ArrayLike<number>>}} input
  */
-export function renderBraille({rgba,width,height,characterSize=4,shadeLevels=256,colorStrength=100,theme='dark',masks}) {
+export function renderBraille({rgba,width,height,characterSize=4,shadeLevels=256,colorStrength=100,theme='dark',masks}: RenderInput): BrailleImage {
   if (!(rgba instanceof Uint8Array || rgba instanceof Uint8ClampedArray) || !Number.isInteger(width) || !Number.isInteger(height) || width<1 || height<1 || width>1024 || height>1024 || rgba.length!==width*height*4) throw new RangeError('Image dimensions must be between 1 and 1024 pixels.');
   if (!Number.isInteger(characterSize)||characterSize<4||characterSize>12) throw new RangeError('Character size must be between 4 and 12.');
   if (shadeLevels!=='continuous'&&!SHADES.includes(shadeLevels)) throw new RangeError('Choose a supported shade count.');
@@ -25,25 +25,27 @@ export function renderBraille({rgba,width,height,characterSize=4,shadeLevels=256
   const cellWidth=characterSize,cellHeight=Math.round(characterSize*1.6),grayLevels=shadeLevels==='continuous'?undefined:shadeLevels;
   const data=Float32Array.from({length:width*height},(_,i)=>Math.max(rgba[i*4],rgba[i*4+1],rgba[i*4+2])/255*(rgba[i*4+3]/255));
   const grid=renderDensityGrid({data,width,height,cellWidth,cellHeight,masks,grayLevels});
-  const cells=grid.cells.map(cell=>{
+  const cells=grid.cells.map((cell): BrailleImage['cells'][number]=>{
     const patch=new Uint8ClampedArray(cellWidth*cellHeight*4);
     for(let y=0;y<cellHeight;y++)for(let x=0;x<cellWidth;x++){
       const sx=cell.column*cellWidth+x,sy=cell.row*cellHeight+y,target=(y*cellWidth+x)*4;
       if(sx<width&&sy<height)for(let channel=0;channel<4;channel++)patch[target+channel]=rgba[(sy*width+sx)*4+channel];
     }
     const color=cell.brailleBits?fitJointColor({cell,rgba:patch,width:cellWidth,height:cellHeight,fullMaskCoverage:grid.metrics.fullMaskCoverage,theme,colorStrength:colorStrength/100,grayLevels}):null;
-    return {row:cell.row,column:cell.column,glyph:cell.glyph,rgb:color?color.fgRGB.map(value=>Math.round(value*255)):[0,0,0],dotCount:cell.metrics.dotCount};
+    return {row:cell.row,column:cell.column,glyph:cell.glyph,rgb:color?[Math.round(color.fgRGB[0]*255),Math.round(color.fgRGB[1]*255),Math.round(color.fgRGB[2]*255)]:[0,0,0],dotCount:cell.metrics.dotCount};
   });
   const lines=[];
   for(let row=0;row<grid.rows;row++)lines.push(cells.slice(row*grid.columns,(row+1)*grid.columns).map(cell=>cell.glyph).join(''));
   return {width,height,columns:grid.columns,rows:grid.rows,cellWidth,cellHeight,cells,text:lines.join('\n')};
 }
-function readMask(glyph,width,height,masks) {
-  const mask = masks?.[glyph.codePointAt(0)-0x2800];
+function readMask(glyph: string,width: number,height: number,masks: RenderInput['masks']) {
+  const mask = masks?.[glyph.charCodeAt(0)-0x2800];
   if (!mask || mask.length !== width*height || Array.from(mask).some(value=>!Number.isFinite(value)||value<0||value>1)) throw new RangeError('Valid font masks are required for all Braille glyphs.');
   return Float32Array.from(mask);
 }
-function renderDensityGrid({ data, width, height, cellWidth = 4, cellHeight = 6, masks, grayLevels }) {
+interface DensityInput { data: Float32Array; width: number; height: number; cellWidth: number; cellHeight: number; masks: RenderInput['masks']; grayLevels: number | undefined; }
+interface DensityCell { row: number; column: number; glyph: string; brailleBits: number; mask: Float32Array; metrics: { dotCount: number }; }
+function renderDensityGrid({ data, width, height, cellWidth = 4, cellHeight = 6, masks, grayLevels }: DensityInput) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || !data || data.length !== width * height) throw new RangeError('Invalid grayscale image dimensions.');
   if (!Number.isInteger(cellWidth) || !Number.isInteger(cellHeight) || cellWidth < 2 || cellHeight < 4) throw new RangeError('Cells must be at least2×4 integer samples.');
   if (grayLevels !== undefined && (!Number.isInteger(grayLevels) || grayLevels < 2 || grayLevels > 256)) throw new RangeError('grayLevels must be an integer from2to256.');
@@ -113,7 +115,7 @@ function renderDensityGrid({ data, width, height, cellWidth = 4, cellHeight = 6,
     }
   }
   const maskCache = new Map([['⣿', fullMask]]);
-  const cells = [];
+  const cells: DensityCell[] = [];
   for (let row = 0; row < rows; row += 1) for (let column = 0; column < columns; column += 1) {
     let bits = 0;
     let dotCount = 0;
@@ -123,18 +125,19 @@ function renderDensityGrid({ data, width, height, cellWidth = 4, cellHeight = 6,
     const glyph = String.fromCodePoint(0x2800 + bits);
     if (!maskCache.has(glyph)) maskCache.set(glyph, readMask(glyph, cellWidth, cellHeight, masks));
     const mask = maskCache.get(glyph);
-    cells.push({row,column,glyph,brailleBits:bits,mask,metrics:{maskCoverage:mask.reduce((sum,value)=>sum+value,0)/mask.length,dotCount}});
+    if (!mask) throw new Error('Missing calibrated glyph mask.');
+    cells.push({row,column,glyph,brailleBits:bits,mask,metrics:{dotCount}});
   }
   return {columns,rows,cells,metrics:{fullMaskCoverage}};
 }
 
 
-function validateRGBA(rgba, width, height) {
+function validateRGBA(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || !rgba || rgba.length !== width * height * 4) throw new RangeError('RGBA dimensions must match.');
   for (const value of rgba) if (!Number.isFinite(value) || value < 0 || value > 255) throw new RangeError('RGBA channels must be finite bytes in [0,255].');
 }
 
-function fitJointColor({ cell, rgba, width, height, fullMaskCoverage, theme = 'dark', colorStrength = 1, grayLevels }) {
+function fitJointColor({ cell, rgba, width, height, fullMaskCoverage, theme = 'dark', colorStrength = 1, grayLevels }: {cell: DensityCell; rgba: Uint8ClampedArray; width: number; height: number; fullMaskCoverage: number; theme: Theme; colorStrength: number; grayLevels: number | undefined}): {fgRGB: RGB} {
   validateRGBA(rgba, width, height);
   if (!cell?.mask || cell.mask.length !== width * height) throw new RangeError('Selected glyph mask must match cell dimensions.');
   if (!Number.isFinite(fullMaskCoverage) || fullMaskCoverage <= 0 || fullMaskCoverage > 1) throw new RangeError('Actual-font full mask coverage must be in (0,1].');
@@ -166,7 +169,7 @@ function fitJointColor({ cell, rgba, width, height, fullMaskCoverage, theme = 'd
   const inkValue = theme === 'dark' ? darkInkValue : 1 - 0.85 * darkInkValue;
   const color = fitted.map(channel => clamp(channel / peak * inkValue));
   const gray = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2];
-  const quantize = channel => grayLevels === undefined ? channel : Math.round(channel * (grayLevels - 1)) / (grayLevels - 1);
+  const quantize = (channel: number) => grayLevels === undefined ? channel : Math.round(channel * (grayLevels - 1)) / (grayLevels - 1);
   const fgRGB = color.map(channel => quantize(gray + (channel - gray) * colorStrength));
-  return {fgRGB};
+  return {fgRGB: [fgRGB[0],fgRGB[1],fgRGB[2]]};
 }

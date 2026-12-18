@@ -46,7 +46,7 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts --minimum-release-age=259200
       - name: Verify managed agent kit
         run: bun .claude/agent-kit/sync.mjs --check
-      - name: Check source, tests and production build
+      - name: Check strict types, tests and production build
         run: bun run check
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

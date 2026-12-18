@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {exportSVG,exportText,exportPNG,drawBraille} from '../src/export.js';
+import {exportSVG,exportText,exportPNG,drawBraille} from '../src/export.ts';
+import type {BrailleImage} from '../src/types.ts';
+import {globals} from './globals.ts';
 
-const result=()=>({width:8,height:12,columns:2,rows:2,cellWidth:4,cellHeight:6,cells:[{row:0,column:0,glyph:'⠁',rgb:[10,20,30],dotCount:1},{row:0,column:1,glyph:'⠀',rgb:[0,0,0],dotCount:0},{row:1,column:0,glyph:'⣿',rgb:[240,120,10],dotCount:8},{row:1,column:1,glyph:'⡀',rgb:[30,40,50],dotCount:1}],text:'untrusted cached text is not the export source'});
+const result=():BrailleImage=>({width:8,height:12,columns:2,rows:2,cellWidth:4,cellHeight:6,cells:[{row:0,column:0,glyph:'⠁',rgb:[10,20,30],dotCount:1},{row:0,column:1,glyph:'⠀',rgb:[0,0,0],dotCount:0},{row:1,column:0,glyph:'⣿',rgb:[240,120,10],dotCount:8},{row:1,column:1,glyph:'⡀',rgb:[30,40,50],dotCount:1}],text:'untrusted cached text is not the export source'});
 
 test('text export preserves the complete character grid including blank cells',async()=>{
   const blob=exportText(result());
@@ -29,7 +31,7 @@ test('SVG background and export scale are explicit',async()=>{
 });
 
 test('SVG matches Canvas maxWidth by centering and compressing wide glyphs without stretching narrow ones',async()=>{
-  const widths={'⠁':4.84,'⣿':3,'⡀':4.16};
+  const widths:Record<string,number>={'⠁':4.84,'⣿':3,'⡀':4.16};
   const svg=await exportSVG(result(),{measureGlyphWidth:glyph=>widths[glyph]}).text();
   const transforms=[...svg.matchAll(/transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+) 1\)"/g)].map(match=>match.slice(1).map(Number));
   assert.equal(transforms.length,3);
@@ -41,14 +43,14 @@ test('SVG matches Canvas maxWidth by centering and compressing wide glyphs witho
 });
 
 test('SVG measures each unique visible glyph once and never measures blank cells',async()=>{
-  const image=result();image.cells[3].glyph='⠁';const measured=[];
+  const image=result();image.cells[3].glyph='⠁';const measured:string[]=[];
   await exportSVG(image,{measureGlyphWidth:glyph=>{measured.push(glyph);return 4.84;}}).text();
   assert.deepEqual(measured,['⠁','⣿']);
 });
 
 test('SVG rejects unavailable and invalid font measurements rather than inventing widths',()=>{
-  for(const advance of [0,-1,NaN,Infinity,undefined,'4.84'])assert.throws(()=>exportSVG(result(),{measureGlyphWidth:()=>advance}),/invalid glyph metrics/);
-  for(const measureGlyphWidth of [null,3,{}])assert.throws(()=>exportSVG(result(),{measureGlyphWidth}),TypeError);
+  for(const advance of [0,-1,NaN,Infinity,undefined,'4.84'])assert.throws(()=>Reflect.apply(exportSVG,undefined,[result(),{measureGlyphWidth:()=>advance}]),/invalid glyph metrics/);
+  for(const measureGlyphWidth of [null,3,{}])assert.throws(()=>Reflect.apply(exportSVG,undefined,[result(),{measureGlyphWidth}]),TypeError);
   assert.throws(()=>exportSVG(result()),/needs browser font metrics/);
 });
 
@@ -60,12 +62,15 @@ test('export refuses malformed geometry, non-Braille markup and unsafe bounds',(
   for(const change of [{rgb:[NaN,0,0]},{rgb:[-1,0,0]},{rgb:[256,0,0]},{rgb:[0.5,0,0]},{row:1}]){
     const image=result();Object.assign(image.cells[0],change);assert.throws(()=>exportSVG(image),RangeError);
   }
-  for(const options of [{scale:0},{scale:5},{scale:NaN},{background:'url(https://example.invalid)'},{fontFamily:''},{fontFamily:'a'.repeat(513)}])assert.throws(()=>exportSVG(result(),options),RangeError);
+  for(const options of [{scale:0},{scale:5},{scale:NaN},{background:'url(https://example.invalid)'},{fontFamily:''},{fontFamily:'a'.repeat(513)}])assert.throws(()=>Reflect.apply(exportSVG,undefined,[result(),options]),RangeError);
 });
 
 test('Canvas integration clears transparency and draws actual glyph text',()=>{
-  const calls=[],ctx=new Proxy({}, {get(target,key){return key in target?target[key]:(...args)=>calls.push([key,...args]);},set(target,key,value){target[key]=value;return true;}});
-  const canvas={getContext:()=>ctx};drawBraille(canvas,result(),{scale:2});
+  const calls:unknown[][]=[],target:Record<PropertyKey,unknown>={};
+  const ctx=new Proxy(target,{get(target,key){return key in target?target[key]:(...args:unknown[])=>calls.push([key,...args]);},set(target,key,value:unknown){target[key]=value;return true;}});
+  const canvas={width:0,height:0,getContext:()=>ctx};
+  // Pass a deliberately partial native boundary double without asserting it is a real Canvas.
+  Reflect.apply(drawBraille,undefined,[canvas,result(),{scale:2}]);
   assert.equal(canvas.width,16);assert.equal(canvas.height,24);
   assert(calls.some(call=>call[0]==='clearRect'));
   assert(!calls.some(call=>call[0]==='fillRect'));
@@ -74,8 +79,6 @@ test('Canvas integration clears transparency and draws actual glyph text',()=>{
 
 test('failed PNG encoding reports a recoverable error',async t=>{
   const ctx=new Proxy({}, {get:()=>()=>{},set:()=>true});
-  const previous=Object.getOwnPropertyDescriptor(globalThis,'document');
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>ctx,toBlob:callback=>callback(null)})}});
-  t.after(()=>{if(previous)Object.defineProperty(globalThis,'document',previous);else delete globalThis.document;});
+  globals(t,{document:{createElement:()=>({getContext:()=>ctx,toBlob:(callback:(value:Blob|null)=>void)=>callback(null)})}});
   await assert.rejects(exportPNG(result()),/PNG export failed/);
 });

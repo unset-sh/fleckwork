@@ -1,19 +1,24 @@
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
-  import { buildFontMasks, FONT_FAMILY } from './font.js';
-  import { decodeImage } from './image.js';
-  import { drawBraille, exportPNG, exportSVG, exportText, downloadBlob } from './export.js';
+  import { buildFontMasks, FONT_FAMILY } from './font.ts';
+  import { decodeImage } from './image.ts';
+  import type { DecodedImage } from './image.ts';
+  import { drawBraille, exportPNG, exportSVG, exportText, downloadBlob } from './export.ts';
+  import type { ExportOptions } from './export.ts';
+  import { isRenderResponse, isShadeLevels, SHADE_LEVELS } from './types.ts';
+  import type { Background, BrailleImage, ExportFormat, RenderRequest, ShadeLevels } from './types.ts';
 
-  let picker = $state();
-  let canvas = $state();
-  let originalCanvas = $state();
+  let picker = $state<HTMLInputElement>();
+  let canvas = $state<HTMLCanvasElement>();
+  let originalCanvas = $state<HTMLCanvasElement>();
   let characterSize = $state(4);
   let colorStrength = $state(100);
-  let shades = $state('256');
-  let background = $state('transparent');
-  let format = $state('png');
-  let view = $state('braille');
-  let hasImage = $state(false);
+  let shades = $state<ShadeLevels>(256);
+  let background = $state<Background>('transparent');
+  let format = $state<ExportFormat>('png');
+  let view = $state<'braille' | 'original'>('braille');
+  let source = $state.raw<DecodedImage | null>(null);
+  const hasImage = $derived(source !== null);
   let decoding = $state(false);
   let busy = $state(false);
   let exporting = $state(false);
@@ -21,14 +26,12 @@
   let filename = $state('');
   let status = $state('');
   let error = $state('');
-  let result = $state.raw(null);
-  let source = null;
-  let worker;
-  let controller;
-  let revision = 0;
-  let completedRevision = -1;
-  let currentRevision = $state(0);
-  const canDownload = $derived(Boolean(result) && !busy && !exporting && currentRevision === completedRevision);
+  let result = $state.raw<BrailleImage | null>(null);
+  let worker: Worker | undefined;
+  let controller: AbortController | undefined;
+  let revision = $state(0);
+  let completedRevision = $state(-1);
+  const canDownload = $derived(result !== null && !busy && !exporting && revision === completedRevision);
 
   onMount(() => {
     const preference = matchMedia('(prefers-color-scheme: dark)');
@@ -57,10 +60,9 @@
     }
   });
 
-  async function openFile(file) {
+  async function openFile(file: File | undefined): Promise<void> {
     if (!file) return;
     const ticket = ++revision;
-    currentRevision = ticket;
     controller?.abort();
     worker?.terminate();
     controller = new AbortController();
@@ -71,17 +73,19 @@
     try {
       const image = await decodeImage(file, { signal: controller.signal, maxEdge: 768 });
       if (ticket !== revision) return;
+      if (!originalCanvas) throw new Error('The preview is not ready. Please try opening the image again.');
+      const context = originalCanvas.getContext('2d');
+      if (!context) throw new Error('This browser cannot display the original image.');
       source = image;
       filename = file.name;
-      hasImage = true;
       decoding = false;
       originalCanvas.width = image.width;
       originalCanvas.height = image.height;
       originalCanvas.style.width = `${image.width}px`;
-      originalCanvas.getContext('2d').putImageData(new ImageData(image.rgba, image.width, image.height), 0, 0);
+      context.putImageData(new ImageData(image.rgba, image.width, image.height), 0, 0);
       await convert();
     } catch (cause) {
-      if (ticket !== revision || cause?.name === 'AbortError') return;
+      if (ticket !== revision || (cause instanceof Error && cause.name === 'AbortError')) return;
       const message = cause instanceof Error ? cause.message : 'This image could not be opened. Choose another picture.';
       busy = false;
       decoding = false;
@@ -91,10 +95,10 @@
     }
   }
 
-  async function convert(preserveError = false) {
+  async function convert(preserveError = false): Promise<void> {
     if (!source || decoding) return;
+    const image = source;
     const ticket = ++revision;
-    currentRevision = ticket;
     worker?.terminate();
     busy = true;
     if (!preserveError) error = '';
@@ -102,17 +106,27 @@
     try {
       const { masks } = await buildFontMasks(characterSize);
       if (ticket !== revision) return;
-      const rgba = source.rgba.slice();
-      worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-      worker.onmessage = (event) => {
-        if (event.data.id !== revision) return;
-        if (event.data.type === 'result') {
-          result = event.data.result;
+      const rgba = image.rgba.slice();
+      worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (event: MessageEvent<unknown>) => {
+        if (ticket !== revision) return;
+        const response = event.data;
+        if (!isRenderResponse(response)) {
+          error = 'The renderer returned an invalid response. Try opening the picture again.';
+          busy = false;
+          status = '';
+          worker?.terminate();
+          worker = undefined;
+          return;
+        }
+        if (response.id !== revision) return;
+        if (response.type === 'result') {
+          result = response.result;
           completedRevision = ticket;
           busy = false;
           status = 'Ready to download.';
         } else {
-          error = event.data.message || 'Rendering failed. Try a larger character size.';
+          error = response.message || 'Rendering failed. Try a larger character size.';
           busy = false;
           status = '';
         }
@@ -127,11 +141,12 @@
         worker?.terminate();
         worker = undefined;
       };
-      worker.postMessage({ id: ticket, type: 'render', input: {
-        rgba, width: source.width, height: source.height, characterSize,
-        shadeLevels: shades === 'continuous' ? 'continuous' : Number(shades), colorStrength,
+      const request: RenderRequest = { id: ticket, type: 'render', input: {
+        rgba, width: image.width, height: image.height, characterSize,
+        shadeLevels: shades, colorStrength,
         theme: background === 'light' || (background === 'transparent' && !dark) ? 'light' : 'dark', masks,
-      } }, [rgba.buffer]);
+      } };
+      worker.postMessage(request, [rgba.buffer]);
     } catch (cause) {
       if (ticket !== revision) return;
       error = cause instanceof Error ? cause.message : 'Rendering failed. Try opening the picture again.';
@@ -140,13 +155,14 @@
     }
   }
 
-  async function download() {
-    if (!canDownload) return;
+  async function download(): Promise<void> {
+    if (!canDownload || !result) return;
+    const image = result;
     exporting = true;
     error = '';
     try {
-      const options = { background, fontFamily: FONT_FAMILY, scale: 2 };
-      const blob = format === 'png' ? await exportPNG(result, options) : format === 'svg' ? exportSVG(result, options) : exportText(result);
+      const options: ExportOptions = { background, fontFamily: FONT_FAMILY, scale: 2 };
+      const blob = format === 'png' ? await exportPNG(image, options) : format === 'svg' ? exportSVG(image, options) : exportText(image);
       downloadBlob(blob, `braille-art.${format === 'text' ? 'txt' : format}`);
       status = 'Download prepared.';
     } catch {
@@ -156,7 +172,7 @@
     }
   }
 
-  function drop(event) {
+  function drop(event: DragEvent): void {
     event.preventDefault();
     const files = event.dataTransfer?.files;
     if (files?.length !== 1) {
@@ -164,6 +180,21 @@
       return;
     }
     openFile(files[0]);
+  }
+
+  function changeShades(value: string): void {
+    const next = value === 'continuous' ? 'continuous' : Number(value);
+    if (isShadeLevels(next)) {
+      shades = next;
+      void convert();
+    }
+  }
+
+  function changeBackground(value: string): void {
+    if (value === 'transparent' || value === 'dark' || value === 'light') {
+      background = value;
+      void convert();
+    }
   }
 </script>
 
@@ -207,20 +238,20 @@
 
     <aside class="controls" aria-label="Image controls">
       <section class="control-section">
-        <h2>Make it yours</h2>
+        <h2>Image</h2>
         <fieldset class="image-controls" disabled={!hasImage || decoding}>
           <label class="field" for="character-size"><span>Character size <output for="character-size">{characterSize} px</output></span><input id="character-size" type="range" min="4" max="12" step="1" value={characterSize} oninput={(event) => { characterSize = event.currentTarget.valueAsNumber; convert(); }} /></label>
           <label class="field" for="colour-strength"><span>Colour strength <output for="colour-strength">{colorStrength}%</output></span><input id="colour-strength" type="range" min="0" max="100" step="1" value={colorStrength} oninput={(event) => { colorStrength = event.currentTarget.valueAsNumber; convert(); }} /></label>
           <details>
             <summary>More options</summary>
-            <label class="field" for="shade-levels"><span>Shade levels</span><select id="shade-levels" value={shades} onchange={(event) => { shades = event.currentTarget.value; convert(); }}>{#each ['4', '8', '16', '32', '64', '128', '256', 'continuous'] as level (level)}<option value={level}>{level === 'continuous' ? 'Continuous' : level}</option>{/each}</select></label>
+            <label class="field" for="shade-levels"><span>Shade levels</span><select id="shade-levels" value={shades} onchange={(event) => changeShades(event.currentTarget.value)}>{#each SHADE_LEVELS as level (level)}<option value={level}>{level === 'continuous' ? 'Continuous' : level}</option>{/each}</select></label>
           </details>
         </fieldset>
       </section>
 
       <section class="control-section export-section" aria-label="Download options">
-        <h2>Take it with you</h2>
-        <label class="field" for="export-background"><span>Background</span><select id="export-background" value={background} onchange={(event) => { background = event.currentTarget.value; convert(); }} disabled={!hasImage || decoding}><option value="transparent">Transparent</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+        <h2>Export</h2>
+        <label class="field" for="export-background"><span>Background</span><select id="export-background" value={background} onchange={(event) => changeBackground(event.currentTarget.value)} disabled={!hasImage || decoding}><option value="transparent">Transparent</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
         <label class="field" for="export-format"><span>Format</span><select id="export-format" bind:value={format}><option value="png">PNG image</option><option value="svg">SVG text</option><option value="text">Plain text</option></select></label>
         <p class="format-note">{format === 'text' ? 'Text keeps the characters, without colour.' : format === 'svg' ? 'SVG keeps editable text. Its appearance depends on the symbol font in the viewer.' : 'PNG keeps the rendered appearance, at twice the preview resolution.'}</p>
         <button class="button primary download" onclick={download} disabled={!canDownload}>{exporting ? 'Preparing…' : 'Download'}</button>

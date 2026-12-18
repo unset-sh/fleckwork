@@ -1,0 +1,18 @@
+// Copyright (c) 2026 Alex (Undefined6799)
+import { renderBraille } from './renderer.ts';
+import { isRecord, isRenderInput } from './types.ts';
+import type { RenderResponse } from './types.ts';
+
+// Terminating/replacing this worker cancels CPU work without retaining source pixels.
+self.addEventListener('message', (event: MessageEvent<unknown>) => {
+  const message = event.data;
+  if (!isRecord(message) || message.type !== 'render' || typeof message.id !== 'number' || !Number.isSafeInteger(message.id) || message.id < 0) return;
+  let response: RenderResponse;
+  try {
+    if (!isRenderInput(message.input)) throw new TypeError('Invalid rendering input.');
+    response = { id: message.id, type: 'result', result: renderBraille(message.input) };
+  } catch {
+    response = { id: message.id, type: 'error', message: 'The picture could not be rendered. Try another image or change the character size.' };
+  }
+  self.postMessage(response);
+});
