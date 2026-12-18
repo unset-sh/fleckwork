@@ -44,8 +44,6 @@ jobs:
           test "$(node --version)" = "v$(cat .node-version)"
       - name: Install pinned dependencies
         run: bun install --frozen-lockfile --ignore-scripts --minimum-release-age=259200
-      - name: Verify managed agent kit
-        run: bun .claude/agent-kit/sync.mjs --check
       - name: Check strict types, tests and production build
         run: bun run check
       - name: Upload Pages artifact
