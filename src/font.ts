@@ -1,16 +1,17 @@
 // Copyright (c) 2026 Alex (Undefined6799)
 export const FONT_FAMILY='"Braille Art", "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols 2", monospace';
-const cache=new Map();
+export interface FontMasks { masks: Float32Array[]; cellWidth: number; cellHeight: number; fontFamily: string; }
+const cache=new Map<string, FontMasks>();
 
 /** Calibrate actual glyph coverage at the same size and alignment used for drawing. */
-export async function buildFontMasks(characterSize,fontFamily=FONT_FAMILY){
+export async function buildFontMasks(characterSize: number,fontFamily=FONT_FAMILY): Promise<FontMasks>{
   if(!Number.isInteger(characterSize)||characterSize<4||characterSize>12)throw new RangeError('Character size must be between 4 and 12.');
   if(typeof fontFamily!=='string'||!fontFamily.trim()||fontFamily.length>512)throw new RangeError('Choose a valid font family.');
   const cellWidth=characterSize,cellHeight=Math.round(characterSize*1.6),fontSize=cellHeight*1.18;
   // Explicit load matters for a bundled font that has not yet been drawn on a canvas.
   if(document.fonts){await document.fonts.load(`${fontSize}px ${fontFamily}`,'⣿');await document.fonts.ready;}
   const key=`${characterSize}:${fontFamily}`;
-  if(cache.has(key))return cache.get(key);
+  const cached=cache.get(key);if(cached)return cached;
   const scale=4,probe=document.createElement('canvas');probe.width=cellWidth*scale;probe.height=cellHeight*scale;
   const ctx=probe.getContext('2d',{willReadFrequently:true});
   if(!ctx)throw new Error('This browser cannot prepare the Braille font.');
