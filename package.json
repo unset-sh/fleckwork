@@ -1,0 +1,21 @@
+{
+  "name": "@unset-sh/fleckwork",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A local-first image to Unicode Braille art converter.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test tests/*.test.js",
+    "check": "node scripts/check.mjs && bun run test && bun run build"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "svelte": "5.57.3",
+    "vite": "8.3.8"
+  }
+}

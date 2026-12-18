@@ -1,0 +1,232 @@
+<script>
+  import { onMount } from 'svelte';
+  import { buildFontMasks, FONT_FAMILY } from './font.js';
+  import { decodeImage } from './image.js';
+  import { drawBraille, exportPNG, exportSVG, exportText, downloadBlob } from './export.js';
+
+  let picker = $state();
+  let canvas = $state();
+  let originalCanvas = $state();
+  let characterSize = $state(4);
+  let colorStrength = $state(100);
+  let shades = $state('256');
+  let background = $state('transparent');
+  let format = $state('png');
+  let view = $state('braille');
+  let hasImage = $state(false);
+  let decoding = $state(false);
+  let busy = $state(false);
+  let exporting = $state(false);
+  let dark = $state(false);
+  let filename = $state('');
+  let status = $state('');
+  let error = $state('');
+  let result = $state.raw(null);
+  let source = null;
+  let worker;
+  let controller;
+  let revision = 0;
+  let completedRevision = -1;
+  let currentRevision = $state(0);
+  const canDownload = $derived(Boolean(result) && !busy && !exporting && currentRevision === completedRevision);
+
+  onMount(() => {
+    const preference = matchMedia('(prefers-color-scheme: dark)');
+    const change = () => {
+      dark = preference.matches;
+      if (source && background === 'transparent') convert();
+    };
+    dark = preference.matches;
+    preference.addEventListener('change', change);
+    return () => {
+      revision++;
+      controller?.abort();
+      worker?.terminate();
+      preference.removeEventListener('change', change);
+    };
+  });
+
+  $effect(() => {
+    if (canvas && result) {
+      try {
+        drawBraille(canvas, result, { background, fontFamily: FONT_FAMILY, scale: Math.min(globalThis.devicePixelRatio || 1, 2) });
+        canvas.style.width = `${result.width}px`;
+      } catch {
+        error = 'The preview could not be drawn. Try opening the picture again.';
+      }
+    }
+  });
+
+  async function openFile(file) {
+    if (!file) return;
+    const ticket = ++revision;
+    currentRevision = ticket;
+    controller?.abort();
+    worker?.terminate();
+    controller = new AbortController();
+    busy = true;
+    decoding = true;
+    error = '';
+    status = 'Preparing image…';
+    try {
+      const image = await decodeImage(file, { signal: controller.signal, maxEdge: 768 });
+      if (ticket !== revision) return;
+      source = image;
+      filename = file.name;
+      hasImage = true;
+      decoding = false;
+      originalCanvas.width = image.width;
+      originalCanvas.height = image.height;
+      originalCanvas.style.width = `${image.width}px`;
+      originalCanvas.getContext('2d').putImageData(new ImageData(image.rgba, image.width, image.height), 0, 0);
+      await convert();
+    } catch (cause) {
+      if (ticket !== revision || cause?.name === 'AbortError') return;
+      const message = cause instanceof Error ? cause.message : 'This image could not be opened. Choose another picture.';
+      busy = false;
+      decoding = false;
+      status = '';
+      error = message;
+      if (source) convert(true);
+    }
+  }
+
+  async function convert(preserveError = false) {
+    if (!source || decoding) return;
+    const ticket = ++revision;
+    currentRevision = ticket;
+    worker?.terminate();
+    busy = true;
+    if (!preserveError) error = '';
+    status = 'Rendering Braille…';
+    try {
+      const { masks } = await buildFontMasks(characterSize);
+      if (ticket !== revision) return;
+      const rgba = source.rgba.slice();
+      worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = (event) => {
+        if (event.data.id !== revision) return;
+        if (event.data.type === 'result') {
+          result = event.data.result;
+          completedRevision = ticket;
+          busy = false;
+          status = 'Ready to download.';
+        } else {
+          error = event.data.message || 'Rendering failed. Try a larger character size.';
+          busy = false;
+          status = '';
+        }
+        worker?.terminate();
+        worker = undefined;
+      };
+      worker.onerror = () => {
+        if (ticket !== revision) return;
+        error = 'Rendering could not finish. Try opening the picture again.';
+        busy = false;
+        status = '';
+        worker?.terminate();
+        worker = undefined;
+      };
+      worker.postMessage({ id: ticket, type: 'render', input: {
+        rgba, width: source.width, height: source.height, characterSize,
+        shadeLevels: shades === 'continuous' ? 'continuous' : Number(shades), colorStrength,
+        theme: background === 'light' || (background === 'transparent' && !dark) ? 'light' : 'dark', masks,
+      } }, [rgba.buffer]);
+    } catch (cause) {
+      if (ticket !== revision) return;
+      error = cause instanceof Error ? cause.message : 'Rendering failed. Try opening the picture again.';
+      busy = false;
+      status = '';
+    }
+  }
+
+  async function download() {
+    if (!canDownload) return;
+    exporting = true;
+    error = '';
+    try {
+      const options = { background, fontFamily: FONT_FAMILY, scale: 2 };
+      const blob = format === 'png' ? await exportPNG(result, options) : format === 'svg' ? exportSVG(result, options) : exportText(result);
+      downloadBlob(blob, `braille-art.${format === 'text' ? 'txt' : format}`);
+      status = 'Download prepared.';
+    } catch {
+      error = 'The download could not be prepared. Try again or choose another format.';
+    } finally {
+      exporting = false;
+    }
+  }
+
+  function drop(event) {
+    event.preventDefault();
+    const files = event.dataTransfer?.files;
+    if (files?.length !== 1) {
+      error = 'Choose one picture at a time.';
+      return;
+    }
+    openFile(files[0]);
+  }
+</script>
+
+<svelte:head><meta name="description" content="Turn pictures into detailed Braille character art. Images are processed in your browser." /></svelte:head>
+
+<div class="app-shell">
+  <header class="app-header">
+    <div>
+      <h1>Fleckwork</h1>
+      <p>Turn pictures into Braille art.</p>
+    </div>
+    <button class="button" onclick={() => picker?.click()}>Open image</button>
+    <input hidden type="file" accept="image/png,image/jpeg,image/webp" bind:this={picker} aria-label="Open a PNG, JPEG or WebP image" onchange={(event) => { openFile(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
+  </header>
+
+  <main class="workspace">
+    <section class="preview-panel" aria-label="Image preview" aria-busy={busy}>
+      <div class="preview-toolbar">
+        <span class="file-label">{filename || 'Preview'}</span>
+        <fieldset class="view-picker" disabled={!hasImage}>
+          <legend class="visually-hidden">Preview mode</legend>
+          <label><input type="radio" name="view" value="braille" bind:group={view} />Braille</label>
+          <label><input type="radio" name="view" value="original" bind:group={view} />Original</label>
+        </fieldset>
+      </div>
+      <div class="preview-stage" role="region" aria-label="Picture drop area" ondragover={(event) => event.preventDefault()} ondrop={drop}>
+        {#if !hasImage}
+          <div class="empty-state">
+            <div class="braille-mark" aria-hidden="true">⠿⠄⢀⣾</div>
+            <h2>Open a picture to begin</h2>
+            <p>Or drop it here.</p>
+            <p class="file-limits">PNG, JPEG or WebP · up to 10 MB and 40 megapixels</p>
+          </div>
+        {/if}
+        <canvas bind:this={canvas} hidden={!hasImage || view !== 'braille' || !result} aria-label="Your image rendered with Braille characters">Your picture rendered as Braille character art.</canvas>
+        <canvas bind:this={originalCanvas} hidden={!hasImage || view !== 'original'} aria-label="Original image">Your original picture.</canvas>
+        {#if hasImage && !result && view === 'braille'}<p class="preparing">Preparing your first preview…</p>{/if}
+      </div>
+      <div class="preview-footer"><span role="status" aria-live="polite">{status || 'Images stay in your browser.'}</span>{#if result}<span>{result.columns} × {result.rows} characters</span>{/if}</div>
+    </section>
+
+    <aside class="controls" aria-label="Image controls">
+      <section class="control-section">
+        <h2>Make it yours</h2>
+        <fieldset class="image-controls" disabled={!hasImage || decoding}>
+          <label class="field" for="character-size"><span>Character size <output for="character-size">{characterSize} px</output></span><input id="character-size" type="range" min="4" max="12" step="1" value={characterSize} oninput={(event) => { characterSize = event.currentTarget.valueAsNumber; convert(); }} /></label>
+          <label class="field" for="colour-strength"><span>Colour strength <output for="colour-strength">{colorStrength}%</output></span><input id="colour-strength" type="range" min="0" max="100" step="1" value={colorStrength} oninput={(event) => { colorStrength = event.currentTarget.valueAsNumber; convert(); }} /></label>
+          <details>
+            <summary>More options</summary>
+            <label class="field" for="shade-levels"><span>Shade levels</span><select id="shade-levels" value={shades} onchange={(event) => { shades = event.currentTarget.value; convert(); }}>{#each ['4', '8', '16', '32', '64', '128', '256', 'continuous'] as level (level)}<option value={level}>{level === 'continuous' ? 'Continuous' : level}</option>{/each}</select></label>
+          </details>
+        </fieldset>
+      </section>
+
+      <section class="control-section export-section" aria-label="Download options">
+        <h2>Take it with you</h2>
+        <label class="field" for="export-background"><span>Background</span><select id="export-background" value={background} onchange={(event) => { background = event.currentTarget.value; convert(); }} disabled={!hasImage || decoding}><option value="transparent">Transparent</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+        <label class="field" for="export-format"><span>Format</span><select id="export-format" bind:value={format}><option value="png">PNG image</option><option value="svg">SVG text</option><option value="text">Plain text</option></select></label>
+        <p class="format-note">{format === 'text' ? 'Text keeps the characters, without colour.' : format === 'svg' ? 'SVG keeps editable text. Its appearance depends on the symbol font in the viewer.' : 'PNG keeps the rendered appearance, at twice the preview resolution.'}</p>
+        <button class="button primary download" onclick={download} disabled={!canDownload}>{exporting ? 'Preparing…' : 'Download'}</button>
+      </section>
+      {#if error}<div class="error-message" role="alert"><p>{error}</p><button class="button" onclick={() => picker?.click()}>Choose another image</button></div>{/if}
+    </aside>
+  </main>
+  <footer class="app-footer"><span>A small tool from <a href="https://unset.sh">Unset</a>. <a href="https://github.com/unset-sh/fleckwork">Source on GitHub</a></span><span>No account. No image uploads.</span></footer>
+</div>

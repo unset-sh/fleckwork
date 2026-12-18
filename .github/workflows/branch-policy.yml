@@ -1,0 +1,14 @@
+name: branch-policy
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  merge_group:
+
+permissions: {}
+
+jobs:
+  policy:
+    # Shared policy owns the job implementation and its runtime/timeout.
+    uses: unset-sh/tooling/.github/workflows/ci-branch-policy.yml@db0e5a1c57bc5c77a14e38572223ddb30ed26435
+    permissions: {}

@@ -1,0 +1,52 @@
+# Fleckwork
+
+Fleckwork turns a local picture into coloured Unicode Braille character art. Open an image, adjust the character size and colour strength, then download the result. This creates visual artwork with Braille symbols; it does not translate images into readable Braille. Source code lives in [`unset-sh/fleckwork`](https://github.com/unset-sh/fleckwork).
+
+## Make an image
+
+1. Choose **Open image**, or drop one PNG, JPEG or WebP onto the preview.
+2. Adjust **Character size** and **Colour strength**. Open **More options** to change the shade levels.
+3. Compare **Braille** with **Original**, choose the export background and format, then select **Download**.
+
+Files can be up to 10 MB and 40 megapixels. The browser checks the pixel limit after decoding, then reduces the working image to a maximum edge of 768 pixels. Character sizes range from 4 to 12 pixels; shade choices range from 4 to 256, plus continuous shading.
+
+PNG exports preserve the rendered appearance at twice the working resolution. SVG exports contain editable text whose appearance depends on the viewer’s symbol font. Plain text keeps the characters and line breaks without colour. Transparent, dark and light backgrounds are available for image exports; transparent output uses ink suited to the current system theme.
+
+The app processes image pixels in browser memory. It has no accounts, image-upload endpoint, analytics or saved image library. A browser worker performs conversion, and newer requests replace older work. The site’s hosting provider may still record ordinary website requests.
+
+## Run locally
+
+Use Bun 1.4.5 and Node.js 24.24.0, recorded in [`.bun-version`](.bun-version) and [`.node-version`](.node-version). From this directory, install the dependencies and start the development server:
+
+```sh
+bun install --frozen-lockfile --ignore-scripts --minimum-release-age=259200
+bun run dev
+```
+
+Open the local address printed by Vite.
+
+To check the app and preview its static production build:
+
+```sh
+bun run check
+bun run build
+bun run preview
+```
+
+The build writes `dist/`. Serve the build over HTTP rather than opening `index.html` directly, because conversion uses a browser module worker.
+
+## Understand the renderer
+
+[The renderer](src/renderer.js) samples the original image into an eight-dot character grid, diffuses quantisation error across that grid, and fits source-dependent colour to each chosen character. [Font calibration](src/font.js) measures the actual browser font before rendering, so character shapes and shading can vary between platforms. System fonts are not redistributed.
+
+[Image decoding](src/image.js), [worker requests](src/worker.js) and [exports](src/export.js) remain separate from the Svelte interface. Run `bun run test` for the synthetic reference fixtures and the input, worker and export checks in [`tests/`](tests/).
+
+## Publish the static build
+
+The [CI workflow](.github/workflows/ci.yml) checks pull requests, `staging` and `main`. A push to `main`, or a manual run on `main`, publishes `dist/` only after dependency installation, managed-kit verification, source checks, tests and the production build pass. Pull requests and `staging` do not deploy.
+
+In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source. The deployment uses the `github-pages` environment; its successful run reports the site URL. Follow [GitHub’s Pages publishing-source guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) for account and repository requirements.
+
+## Licence
+
+Copyright (c) 2026 Alex (Undefined6799). Released under the [GNU Affero General Public License, version 3 only](LICENSE).
