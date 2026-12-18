@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {isBrailleImage,isRecord,isShadeLevels} from '../src/types.ts';
-import type {BrailleImage,RenderInput,ShadeLevels,Theme} from '../src/types.ts';
+import {isBrailleImage,isRecord,isShadeLevels} from '../../src/lib/types.ts';
+import type {BrailleImage,RenderInput,ShadeLevels,Theme} from '../../src/lib/types.ts';
 
 interface ReferenceCase {
   options: {characterSize:number;shadeLevels:ShadeLevels;colorStrength:number;theme:Theme};
@@ -31,7 +31,7 @@ function isReference(value:unknown):value is Reference{
   const cases:unknown[]=value.cases;
   return cases.every(isCase);
 }
-const decoded:unknown=JSON.parse(await readFile(new URL('./fixtures/selected-density-reference.json',import.meta.url),'utf8'));
+const decoded:unknown=JSON.parse(await readFile(new URL('../fixtures/selected-density-reference.json',import.meta.url),'utf8'));
 assert(isReference(decoded),'The authoritative fixture must match its typed schema.');
 export const reference=decoded;
 export function masksFor(size:number):Float32Array[]{

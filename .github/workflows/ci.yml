@@ -27,21 +27,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
           no-cache: true
           token: "" # An exact version needs no authenticated tag resolution.
-      - name: Verify runtime versions
-        run: |
-          test "$(bun --version)" = "$(cat .bun-version)"
-          test "$(node --version)" = "v$(cat .node-version)"
+      - name: Verify Bun version
+        run: test "$(bun --version)" = "$(cat .bun-version)"
       - name: Install pinned dependencies
         run: bun install --frozen-lockfile --ignore-scripts --minimum-release-age=259200
       - name: Check strict types, tests and production build

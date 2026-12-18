@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Alex (Undefined6799)
-import { renderBraille } from './renderer.ts';
-import { isRecord, isRenderInput } from './types.ts';
-import type { RenderResponse } from './types.ts';
+import { renderBraille } from '../lib/renderer.ts';
+import { isRecord, isRenderInput } from '../lib/types.ts';
+import type { RenderResponse } from '../lib/types.ts';
 
 // Terminating/replacing this worker cancels CPU work without retaining source pixels.
 self.addEventListener('message', (event: MessageEvent<unknown>) => {

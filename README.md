@@ -18,7 +18,7 @@ The app processes image pixels in browser memory. It has no accounts, image-uplo
 
 ## Run locally
 
-Use Bun 1.4.5 and Node.js 24.24.0, recorded in [`.bun-version`](.bun-version) and [`.node-version`](.node-version). From this directory, install the dependencies and start the development server:
+Use Bun 1.4.5, recorded in [`.bun-version`](.bun-version). From this directory, install the dependencies and start the development server:
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts --minimum-release-age=259200
@@ -34,15 +34,17 @@ bun run check
 bun run preview
 ```
 
-`bun run check` runs strict type checking, tests and the production build. Run `bun run typecheck` to check the Svelte interface, browser modules, worker, configuration and tests without building. Run `bun run build` to build only.
+[Project configuration](bunfig.toml) runs scripts with Bun. `bun run check` runs explicit Svelte and TypeScript checks, Bun’s tests and the production build. Run `bun run typecheck` to check the interface, browser modules, worker, tooling and tests without building. Run `bun run build` to build only.
 
 The build writes `dist/`. Serve the build over HTTP rather than opening `index.html` directly, because conversion uses a browser module worker.
 
 ## Understand the renderer
 
-[The renderer](src/renderer.ts) samples the original image into an eight-dot character grid, diffuses quantisation error across that grid, and fits source-dependent colour to each chosen character. [Font calibration](src/font.ts) measures the actual browser font before rendering, so character shapes and shading can vary between platforms. System fonts are not redistributed.
+[The renderer](src/lib/renderer.ts) samples the original image into an eight-dot character grid, diffuses quantisation error across that grid, and fits source-dependent colour to each chosen character. [Font calibration](src/lib/font.ts) measures the actual browser font before rendering, so character shapes and shading can vary between platforms. System fonts are not redistributed.
 
-[Image decoding](src/image.ts), [worker requests](src/worker.ts) and [exports](src/export.ts) remain separate from the Svelte interface. Run `bun run test` for the synthetic reference fixtures and the input, worker and export checks in [`tests/`](tests/).
+[Image decoding](src/lib/image.ts), [shared types](src/lib/types.ts) and [exports](src/lib/export.ts) live beside the renderer in `src/lib/`; the [module worker](src/workers/render.worker.ts) runs separately. The interface, entry point and stylesheet stay in `src/App.svelte`, `src/main.ts` and `src/app.css`.
+
+Run `bun test` for the `tests/*.test.ts` checks. Synthetic reference data lives in [`tests/fixtures/`](tests/fixtures/), with test utilities in [`tests/helpers/`](tests/helpers/).
 
 ## Publish the static build
 
