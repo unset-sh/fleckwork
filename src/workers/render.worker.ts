@@ -10,7 +10,10 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
   let response: RenderResponse;
   try {
     if (!isRenderInput(message.input)) throw new TypeError('Invalid rendering input.');
-    response = { id: message.id, type: 'result', result: renderBraille(message.input) };
+    const text=message.textInput;
+    if(text!==undefined && !isRenderInput(text))throw new TypeError('Invalid text rendering input.');
+    response = { id: message.id, type: 'result', result: renderBraille(message.input),
+      textResult:text ? renderBraille(text) : undefined };
   } catch {
     response = { id: message.id, type: 'error', message: 'The picture could not be rendered. Try another image or change the character size.' };
   }

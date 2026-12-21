@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 
@@ -5,12 +6,12 @@ import { defineConfig } from 'vite';
 // usable below a GitHub Pages repository path without knowing the final name.
 const policy = [
   "default-src 'none'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self'",
   "img-src 'self' blob: data:",
   "font-src 'self'",
   "worker-src 'self'",
-  "connect-src 'none'",
+  "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -22,6 +23,16 @@ export default defineConfig({
   worker: { format: 'es' },
   plugins: [
     svelte(),
+    {
+      name: 'optional-vision-assets',
+      apply: 'build',
+      generateBundle() {
+        for(const name of ['ort-wasm-simd-threaded.wasm','ort-wasm-simd-threaded.mjs']){
+          this.emitFile({type:'asset',fileName:'models/'+name,source:readFileSync('node_modules/onnxruntime-web/dist/'+name)});
+        }
+        this.emitFile({type:'asset',fileName:'models/manifest.json',source:readFileSync('src/lib/models.json')});
+      },
+    },
     {
       name: 'production-content-policy',
       apply: 'build',

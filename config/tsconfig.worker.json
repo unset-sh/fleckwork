@@ -7,6 +7,6 @@
     ]
   },
   "include": [
-    "../src/**/*.worker.ts"
+    "../src/**/*.worker.ts", "../src/workers/ort.worker.d.ts"
   ]
 }
