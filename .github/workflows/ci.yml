@@ -47,6 +47,15 @@ jobs:
           name: check-output
           path: dist
           digest-mismatch: error
+      - name: Stage optional vision models
+        working-directory: dist/models
+        run: |
+          for key in depth vision; do
+            url=$(jq -er --arg key "$key" '.[$key].url' manifest.json)
+            hash=$(jq -er --arg key "$key" '.[$key].sha256' manifest.json)
+            curl --fail --location --proto '=https' --retry 3 "$url" -o "$key.onnx"
+            echo "$hash  $key.onnx" | sha256sum --check
+          done
       - name: Prepare Pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

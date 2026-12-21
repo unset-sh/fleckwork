@@ -1,0 +1,5 @@
+Depth Anything V2 Small, Depth Anything authors, quantized ONNX conversion by
+onnx-community. Apache License 2.0. See Apache-2.0.txt.
+CLIP ViT-B/32, OpenAI, quantized ONNX conversion by Xenova. See CLIP-LICENSE.txt.
+Both model files are unmodified. Source URLs and SHA-256 hashes are in manifest.json.
+ONNX Runtime Web 1.22.0, Microsoft. See ONNX-LICENSE.txt.

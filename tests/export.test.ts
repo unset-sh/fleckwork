@@ -1,6 +1,6 @@
 import {test} from 'bun:test';
 import assert from 'node:assert/strict';
-import {exportSVG,exportText,exportPNG,drawBraille} from '../src/lib/export.ts';
+import {characterGrid,exportSVG,exportText,exportPNG,drawAvatar,drawBraille} from '../src/lib/export.ts';
 import type {BrailleImage} from '../src/lib/types.ts';
 import {globals} from './helpers/globals.ts';
 
@@ -81,4 +81,85 @@ test.serial('failed PNG encoding reports a recoverable error',async()=>{
   const ctx=new Proxy({}, {get:()=>()=>{},set:()=>true});
   globals({document:{createElement:()=>({getContext:()=>ctx,toBlob:(callback:(value:Blob|null)=>void)=>callback(null)})}});
   await assert.rejects(exportPNG(result()),/PNG export failed/);
+});
+
+test.serial('avatar fills an opaque square and draws only the supersampled glyph layer',()=>{
+  const ink = {getContext:()=>new Proxy({}, {get:()=>()=>{},set:()=>true})};
+  globals({document:{createElement:()=>ink}});
+  const layers:unknown[][]=[];
+  const ctx={
+    globalAlpha:1,
+    fillRect(...args:number[]){ layers.push(['base',this.globalAlpha,...args]); },
+    drawImage(...args:unknown[]){ layers.push([this.globalAlpha,...args]); },
+  };
+  const canvas={width:0,height:0,getContext:()=>ctx};
+  Reflect.apply(drawAvatar,undefined,[canvas,result()]);
+  assert.equal(canvas.width,460);
+  assert.equal(canvas.height,460);
+  assert.deepEqual(layers,[
+    ['base',1,0,0,460,460],
+    [1,ink,0,8,32,32,0,0,460,460],
+  ]);
+});
+
+test('SVG applies spacing and weight to editable glyphs without embedding the photo',async()=>{
+  const svg=await exportSVG({...result(),glyphWidth:4,cellWidth:5,cellHeight:7},{weight:150,measureGlyphWidth:()=>3}).text();
+  assert(svg.includes('translate(2.5 3.5) scale(1 1)'));
+  assert(svg.includes('stroke-width="0.25"'));
+  assert(!svg.includes('<image'));
+});
+
+test.serial('banded rendering includes the partial last row at full resolution',()=>{
+  const input=result();
+  input.height=49;input.rows=9;
+  input.cells=Array.from({length:18},(_,i)=>({...input.cells[0],row:Math.floor(i/2),column:i%2}));
+  const calls:unknown[][]=[];
+  const ctx=new Proxy({}, {get:(_,key)=>(...args:unknown[])=>calls.push([key,...args]),set:()=>true});
+  const band={getContext:()=>ctx};
+  globals({document:{createElement:()=>band}});
+  Reflect.apply(drawBraille,undefined,[{getContext:()=>ctx},input,{scale:4,weight:120}]);
+  assert.equal(calls.filter(([op])=>op==='strokeText').length,18);
+  assert.deepEqual(calls.filter(([op])=>op==='drawImage'),[
+    ['drawImage',band,0,0,8,48],['drawImage',band,0,48,8,1],
+  ]);
+});
+
+test('custom SVG dimensions preserve the character grid and match the chosen aspect ratio',async()=>{
+  const opts={cover:true,dimensions:{width:640,height:360},measureGlyphWidth:()=>3};
+  const svg=await exportSVG(result(),opts).text();
+  assert(svg.includes('width="640" height="360" viewBox="0 0 8 12" preserveAspectRatio="xMidYMid slice"'));
+  assert.throws(()=>exportSVG(result(),{...opts,dimensions:{width:4097,height:360}}),RangeError);
+});
+
+test('heavier Braille weights retain editable SVG glyphs and respect the upper limit',async()=>{
+  const options={weight:240,measureGlyphWidth:()=>3};
+  const svg=await exportSVG(result(),options).text();
+  assert(svg.includes('stroke-width="0.7"'));
+  assert(svg.includes('⣿'));
+  assert.throws(()=>exportSVG(result(),{...options,weight:261}),RangeError);
+});
+
+test('high contrast text preserves quadrant placement and blank columns',async()=>{
+  const art=result();
+  const render=(bits:number[])=>{
+    art.cells.forEach((cell,i)=>cell.glyph=String.fromCharCode(0x2800+bits[i]));
+    return characterGrid(art,[],true);
+  };
+  assert.equal(render([3,24,68,160]),'▘▝\n▖▗');
+  assert.equal(render([27,228,71,184]),'▀▄\n▌▐');
+  assert.equal(render([0,255,1,128])," █\n'.");
+  assert.equal(await exportText(art,[],true).text(),characterGrid(art,[],true));
+  assert.equal(characterGrid(art), '⠀⣿\n⠁⢀');
+  const ramp=Array.from(' .:-=*#%@');
+  assert.equal(characterGrid(art,ramp,true),characterGrid(art,ramp));
+});
+
+test('every Braille mask maps to one text cell and only a blank maps to space',()=>{
+  const art=result();
+  for(let bits=0;bits<256;bits++){
+    art.cells[0].glyph=String.fromCharCode(0x2800+bits);
+    const text=characterGrid(art,[],true);
+    assert.equal(text.length,5);
+    assert.equal(text[0]===' ',bits===0);
+  }
 });
