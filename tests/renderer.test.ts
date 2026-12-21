@@ -49,3 +49,25 @@ test('invalid input is rejected before conversion',()=>{
   const broken=masksFor(4);broken[255][0]=NaN;
   assert.throws(()=>renderBraille({...base(),masks:broken}),RangeError);
 });
+
+test('dithering scales diffusion without changing classic defaults',()=>{
+  const input=base();
+  assert.deepEqual(renderBraille(input),renderBraille({...input,dither:100}));
+  assert.notEqual(renderBraille(input).text,renderBraille({...input,dither:0}).text);
+  for(const dither of [-1,101,NaN]) assert.throws(()=>renderBraille({...input,dither}),RangeError);
+});
+
+test('spacing changes the grid independently of the calibrated character size',()=>{
+  const input=base();
+  const render=(gapX:number,gapY:number)=>renderBraille({
+    ...input,characterSize:4,gapX,gapY,
+    masks:Array.from({length:256},()=>new Float32Array((4+gapX)*(6+gapY)).fill(0.5)),
+  });
+  for(const [x,y] of [[-1,-1],[1,1],[1,3],[6,0]]){
+    const result=render(x,y);
+    assert.equal(result.columns,Math.ceil(input.width/(4+x)));
+    assert.equal(result.rows,Math.ceil(input.height/(6+y)));
+    assert.equal(result.glyphWidth,4);
+  }
+  for(const gap of [-2,7,1.5,NaN])assert.throws(()=>renderBraille({...input,gapX:gap}),RangeError);
+});
