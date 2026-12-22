@@ -92,19 +92,22 @@ The page's **Drawing** menu starts on `browser/pen.mts`. **Glyph fit
 
 * The crop frames the head and shoulders, including tall hair, at small sizes.
   It widens between 20 and 80 columns until the whole picture fits.
-* Hair and clothes become clean shapes with small islands and holes removed.
-  Diagonal strokes replace solid areas from about 32 columns. One continuous
-  dotted line closes the outline.
-* Faces under 19 dots wide are drawn with strokes: eyes, brows, nose and mouth
-  are placed together, and each needs a matching mark in the photo. Beards
-  and moustaches are not drawn in this mode. **Pen, tonal face** keeps them.
-* Wider faces use the shading from `plan.mts` and `fit.mts` inside the new
-  outline. An eye buried in solid shadow switches that face back to strokes.
+* Through 20 columns, hair and clothes become clean shapes with small islands
+  and holes removed. Above that they use the shading from `plan.mts` and
+  `fit.mts`. One continuous dotted line closes the outline.
+* Below 32 columns, faces under 19 dots wide are drawn with strokes: eyes,
+  brows, nose and mouth are placed together, and each needs a matching mark
+  in the photo. Beards and moustaches are not drawn in this mode. **Pen,
+  tonal face** keeps them.
+* Other faces use the same shading as the clothes. From 38 dots wide, error
+  diffusion gives their shadows soft gradients. An eye buried in solid
+  shadow switches that face back to strokes.
 * `artists.json` shifts face shading toward the way artists draw. It holds the
   mean difference in ink, in percent, between drawn portraits and photographs
   at each of the 468 landmarks, for faces 15, 30 and 60 dots wide. It was
   measured on CC0 prints and drawings from the Cleveland Museum of Art, and
-  compared with only 59 photographs. No artwork is included.
+  compared with only 59 photographs. Above 20 columns it can add at most half
+  of the ink the photo already calls for. No artwork is included.
 
 ```ts
 import { pen } from './browser/pen.mts';

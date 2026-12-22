@@ -181,7 +181,8 @@ export function cleanMargins(mask: Plane, w: number, inside: Plane) {
     if (!keep && count < mask.length * 0.025) for (let j = 0; j < count; j++) mask[queue[j]] = 0;
   }
 }
-export function plan(photo: Photo, cols: number, auto: boolean, detailPass = false, enlarge = true) {
+// Set `whole` to false for a picture that is already cropped: no enlarged head, no margin cleanup.
+export function plan(photo: Photo, cols: number, auto: boolean, detailPass = false, whole = true) {
   if (!Number.isInteger(cols) || cols < 8 || cols > 256) throw Error('Choose 8–256 columns');
   const { scale, x, y } = frame(photo, cols, auto);
   const w = photo.w,
@@ -207,7 +208,7 @@ export function plan(photo: Photo, cols: number, auto: boolean, detailPass = fal
     w,
     0.12 * dot,
   );
-  if (scale === 1) cleanMargins(mask, w, inside);
+  if (scale === 1 && whole) cleanMargins(mask, w, inside);
   const face = blur(
     inside.map((v, i) =>
       Math.max(
@@ -336,7 +337,7 @@ export function plan(photo: Photo, cols: number, auto: boolean, detailPass = fal
       step(border, -dot * 0.3, dot * 1.2)
     );
   });
-  const zoom = !enlarge ? 1 : Math.max(1.04, Math.min(scale < 1 ? 1.18 : 1.4, 1 + (11.5 - span) * 0.05));
+  const zoom = !whole ? 1 : Math.max(1.04, Math.min(scale < 1 ? 1.18 : 1.4, 1 + (11.5 - span) * 0.05));
   const width = cols * 6,
     height = rows * 12;
   function project(a: Plane) {

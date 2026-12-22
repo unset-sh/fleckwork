@@ -325,7 +325,7 @@ function sitter(marks = true): Photo {
     h,
     points,
     light,
-    head: skull,
+    head: body,
     body,
     regions: [backdrop, hair, empty, face, coat, empty],
   };
@@ -405,7 +405,46 @@ test('a tonal face needs the fitter, and strokes can be forced', () => {
   }
   const photo = sitter(),
     fit = fitter(atlas);
-  expect(pen(photo, 32, { fit, faces: 'strokes' })).toBe(pen(photo, 32));
-  expect(pen(photo, 32, { fit })).not.toBe(pen(photo, 32));
+  expect(pen(photo, 16, { fit, faces: 'strokes' })).toBe(pen(photo, 16));
+  expect(pen(photo, 16, { fit, faces: 'tone' })).not.toBe(pen(photo, 16));
   expect(pen(photo, 8, { fit })).toBe(pen(photo, 8));
+});
+
+test('shaded clothes keep a fold that clean shapes would drop', () => {
+  const photo = sitter();
+  const folded = { ...photo, light: photo.light.slice() };
+  for (let y = 108; y < 160; y++)
+    for (let x = 40; x < 44; x++) folded.light[y * photo.w + x] = 0.55;
+  const atlas = new Uint8Array(256 * 12 * 24);
+  const order = [1, 8, 2, 16, 4, 32, 64, 128];
+  for (let i = 0; i < atlas.length; i++)
+    if (((i / 288) | 0) & order[2 * (((((i / 12) | 0) % 24) / 6) | 0) + (((i % 12) / 6) | 0)])
+      atlas[i] = 128;
+  const fit = fitter(atlas);
+  // The coat starts at two thirds of the picture height at this full framing.
+  const coat = (p: Photo) => {
+    const text = pen(p, 48, { auto: false, fit }),
+      rows = text.split('\n').length;
+    return inkIn(text, 14, 19, Math.ceil(0.72 * rows), rows - 1);
+  };
+  expect(coat(folded)).toBeLessThan(0.9 * coat(photo));
+});
+
+test('soft shadows get lighter as the light does', () => {
+  const photo = sitter();
+  const cheek = (value: number) => {
+    const p = { ...photo, light: photo.light.slice() };
+    for (let y = 60; y < 74; y++) for (let x = 38; x < 48; x++) p.light[y * p.w + x] = value;
+    const text = pen(p, 64, {
+      auto: false,
+      fit: (ink, _face, cols, rows) => {
+        expect(ink.length).toBe(cols * 6 * rows * 12);
+        return Array(rows).fill(' '.repeat(cols)).join('\n');
+      },
+    });
+    const rows = text.split('\n').length;
+    return inkIn(text, 21, 25, Math.ceil((62 / 160) * rows), Math.floor((72 / 160) * rows));
+  };
+  expect(cheek(0.2)).toBeGreaterThan(cheek(0.5));
+  expect(cheek(0.5)).toBeGreaterThan(cheek(0.8));
 });

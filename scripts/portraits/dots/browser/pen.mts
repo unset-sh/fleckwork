@@ -4,6 +4,7 @@
 import {
   blur,
   bounds,
+  cleanMargins,
   expose,
   oval,
   plan,
@@ -45,9 +46,10 @@ const sides = [
 const bits = [1, 8, 2, 16, 4, 32, 64, 128];
 // Face width in dots from which tone beats strokes
 const tonalSpan = 19;
-const emphasisGain = 1.8;
-// Keep skin lighter than hair: only true darks close up completely.
-const shadeLimit = (v: number) => 0.62 * step(v, 0.22, 0.95);
+// Face width in dots from which shadows get soft gradients
+const gradientSpan = 38;
+// Planned ink of a completely filled cell
+const fullInk = 0.5;
 
 export interface PenOptions {
   auto?: boolean;
@@ -180,13 +182,69 @@ export function trace(points: Point[]) {
   return path;
 }
 
+// Error diffusion in alternating directions. Paper stays white and deep shadow closed.
+function diffuse(tone: Plane, W: number, active: Uint8Array) {
+  const out = new Uint8Array(tone.length),
+    error = new Float32Array(tone.length);
+  const H = tone.length / W;
+  for (let y = 0; y < H; y++) {
+    const dir = y % 2 ? -1 : 1;
+    for (let k = 0; k < W; k++) {
+      const x = dir > 0 ? k : W - 1 - k,
+        i = y * W + x;
+      if (!active[i]) continue;
+      const pure = tone[i] < 0.12 ? 0 : tone[i] > 0.88 ? 1 : -1;
+      const want = pure < 0 ? tone[i] + error[i] : pure;
+      out[i] = want > 0.5 ? 1 : 0;
+      const rest = Math.max(-0.5, Math.min(0.5, want - out[i]));
+      for (const [dx, dy, share] of [
+        [dir, 0, 7],
+        [-dir, 1, 3],
+        [0, 1, 5],
+        [dir, 1, 1],
+      ])
+        if (x + dx >= 0 && x + dx < W && y + dy < H)
+          error[(y + dy) * W + x + dx] += (rest * share) / 16;
+    }
+  }
+  return out;
+}
+
+// Frame leftovers go before the crop, while the real picture border is still known.
+function withoutMargins(photo: Photo): Photo {
+  const { w, h, points, regions } = photo;
+  const inside = polygon(
+    w,
+    h,
+    oval.map((j) => points[j]),
+  );
+  const mask = photo.head.map((v, i) =>
+    Math.max(
+      inside[i],
+      step(0.65 * v + 0.35 * Math.max(photo.body[i], 1 - regions[0][i]), 0.35, 0.65),
+    ),
+  );
+  const kept = mask.slice();
+  cleanMargins(kept, w, inside);
+  const gone = (i: number) => mask[i] > 0 && kept[i] === 0;
+  const drop = (a: Plane, value: number) => a.map((v, i) => (gone(i) ? value : v));
+  return {
+    ...photo,
+    head: drop(photo.head, 0),
+    body: drop(photo.body, 0),
+    regions: regions.map((a, k) => drop(a, k ? 0 : 1)),
+  };
+}
+
 export function pen(
-  photo: Photo,
+  source: Photo,
   cols: number,
   { auto = true, fit, faces = 'auto' }: PenOptions = {},
 ) {
   if (!Number.isInteger(cols) || cols < 8 || cols > 256) throw Error('Choose 8–256 columns');
-  const frame = compose(photo, cols, auto);
+  const shadeBody = cols > 20;
+  const photo = shadeBody ? withoutMargins(source) : source;
+  const frame = compose(source, cols, auto);
   const rows = Math.max(1, Math.round(((photo.h / photo.w) * cols) / 1.958333333));
   const W = cols * 2,
     H = rows * 4,
@@ -297,7 +355,7 @@ export function pen(
     const s = clip(Math.max(face[i], 0.8 * skinClass[i]) * (1 - hair[i]));
     return s * (0.75 * skin[i] + 0.25 * v) * 0.8 + (1 - s) * (v + 0.4 * hair[i] * (locks[i] - v));
   });
-  const wide = blur(tone, w, (2.2 + 2.3 * step(cols, 32, 64)) * UP),
+  const wide = blur(tone, w, 2.2 * UP),
     near = blur(tone, w, 0.45 * UP);
   const spread = blur(
     near.map((v, i) => (v - wide[i]) ** 2),
@@ -305,16 +363,11 @@ export function pen(
     4 * UP,
   );
   // Local contrast keeps folds, lapels and strands inside a dark mass.
-  const large = step(cols, 32, 64),
-    crisp = 0.16 + 0.14 * large;
   const shaped = near.map(
     (v, i) =>
-      0.62 * v + 0.38 * wide[i] + crisp * Math.tanh((v - wide[i]) / Math.sqrt(spread[i] + 0.002)),
+      0.62 * v + 0.38 * wide[i] + 0.16 * Math.tanh((v - wide[i]) / Math.sqrt(spread[i] + 0.002)),
   );
-  const portrait = expose(blur(light, w, 0.4 * UP), inside, 0.85, 0.12, base);
-  const drawnTone = portrait.map((v, i) => clip(v + emphasisGain * emphasis[i]));
   const dotTone = dot(shaped),
-    dotDrawn = dot(drawnTone),
     dotFace = dot(face),
     dotHair = dot(hair);
 
@@ -323,30 +376,11 @@ export function pen(
     v > 0.5 && figure[i] && dotHair[i] <= 0.55 ? 1 : 0,
   );
   const outer = figure.map((v, i) => (v && !inFace[i] ? 1 : 0));
-  const fine = step(cols, 20, 32);
-  if (!fine) {
-    const solid = masses(dotTone, W, outer, 0.03);
-    tidy(solid, W, outer, Math.max(5, 0.008 * W * H), 1);
-    tidy(solid, W, outer, 3, 0);
-    for (let i = 0; i < dots.length; i++) dots[i] = solid[i];
-  } else {
-    // An engraver's line screen: diagonal strokes that thicken with the tone.
-    // Each thickness gets its own clean shape, so strokes start and stop together.
-    const value = dotTone.map((v, i) => (inFace[i] ? shadeLimit(dotDrawn[i]) : v));
-    const active = Uint8Array.from(figure);
-    const levels = [0.24, 0.46, 0.63, 0.78].map((cut) => {
-      const shape = masses(value, W, active, 0.02 - 0.012 * large, cut);
-      tidy(shape, W, active, 10, 1);
-      tidy(shape, W, active, 6, 0);
-      return shape;
-    });
-    for (let i = 0; i < dots.length; i++) {
-      const x = i % W,
-        y = (i / W) | 0;
-      const phase = (!inFace[i] && dotHair[i] > 0.5 ? x + W * 4 - y : x + y) % 4;
-      dots[i] = levels[phase][i];
-    }
-  }
+  // Small drawings: hair and clothes as clean solid shapes.
+  const solid = masses(dotTone, W, outer, 0.03);
+  tidy(solid, W, outer, Math.max(5, 0.008 * W * H), 1);
+  tidy(solid, W, outer, 3, 0);
+  for (let i = 0; i < dots.length; i++) dots[i] = solid[i];
 
   // The contour closes light areas against the paper.
   const edge = new Uint8Array(W * H);
@@ -559,26 +593,40 @@ export function pen(
       }
     }
   }
-  // With enough dots, tone carries a likeness better than strokes. Use the
-  // tonal drawing inside the face and keep the contour, hair and clothes.
-  let tonal = faces === 'tone' || (faces === 'auto' && span >= tonalSpan);
-  if (fit && tonal) {
+  // With enough dots, tone carries a likeness better than strokes.
+  let tonal = faces === 'tone' || (faces === 'auto' && (span >= tonalSpan || cols >= 32));
+  if (fit && (tonal || shadeBody)) {
     const guide = plan(cut(photo, frame), cols, false, true, false);
     if (guide.rows === rows) {
       // Both planes use the same samples, so the artists' emphasis applies directly.
+      // It can only strengthen shading the photo already has.
       const lean = 0.9 + 0.6 * step(span, 24, 48);
       const ink = guide.ink.map((v, i) =>
-        v > 0.02 ? clip(v + lean * emphasis[i] * inside[i]) : v,
+        clip(v + Math.min(shadeBody ? 0.5 * v : v > 0.02 ? 1 : 0, lean * emphasis[i] * inside[i])),
       );
       const text = fit(ink, guide.face, cols, rows, undefined, guide.evidence).split('\n');
-      const shaded = dots.slice();
-      for (let i = 0; i < dots.length; i++) {
-        if (!inFace[i] || edge[i]) continue;
+      const fitted = Uint8Array.from(dots, (_, i) => {
         const x = i % W,
           y = (i / W) | 0;
         const code = text[y >> 2].charCodeAt(x >> 1);
-        shaded[i] = code !== 32 && code & bits[2 * (y % 4) + (x % 2)] ? 1 : 0;
-      }
+        return code !== 32 && code & bits[2 * (y % 4) + (x % 2)] ? 1 : 0;
+      });
+      // One shading for hair, clothes and neck, so folds and shadows follow the form.
+      if (shadeBody)
+        for (let i = 0; i < dots.length; i++)
+          if (figure[i] && !inFace[i] && !edge[i]) dots[i] = fitted[i];
+      // Large faces have room for soft gradients instead of hard shadow edges.
+      const face =
+        span >= gradientSpan
+          ? diffuse(
+              dot(ink).map((v) => 1.08 * clip(v / fullInk) ** 1.25),
+              W,
+              Uint8Array.from(figure, (v, i) => (v && !edge[i] ? 1 : 0)),
+            )
+          : fitted;
+      const shaded = dots.slice();
+      if (tonal)
+        for (let i = 0; i < dots.length; i++) if (inFace[i] && !edge[i]) shaded[i] = face[i];
       // An eye buried in solid shadow loses the face. Draw that face with strokes.
       const buried = eyes.some(({ ids, k }) => {
         const box = bounds([...ids, ...lower[k]].map((j) => p[j]));
@@ -594,7 +642,7 @@ export function pen(
         return count > 0.12 * span && ink > 0.86 * count;
       });
       if (buried) tonal = false;
-      else {
+      if (tonal) {
         dots.set(shaded);
         facial.length = 0;
       }
