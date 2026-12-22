@@ -6,6 +6,7 @@ const canvas = document.querySelector('canvas')!,
 const file = document.querySelector('input')!,
   cols = document.querySelector<HTMLInputElement>('[type=number]')!;
 const framing = document.querySelector('select')!,
+  style = document.querySelector<HTMLSelectElement>('#style')!,
   copy = document.querySelector('button')!,
   pre = document.querySelector('pre')!;
 let ready: ReturnType<typeof loadVision> | undefined;
@@ -38,11 +39,16 @@ function draw(photo?: Photo) {
     id,
     cols: cols.valueAsNumber,
     detail: detail.checked,
+    style: style.value,
     auto: framing.value === 'auto',
   });
 }
 const detail = document.querySelector<HTMLInputElement>('[type=checkbox]')!;
 detail.onchange = () => draw();
+style.onchange = () => {
+  detail.disabled = style.value !== 'fit';
+  draw();
+};
 cols.oninput = () => draw();
 framing.onchange = () => draw();
 window.onresize = size;

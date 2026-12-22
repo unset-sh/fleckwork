@@ -9,6 +9,7 @@ import { proportions } from '../scripts/portraits/dots/browser/proportions.mts';
 import { refineFace } from '../scripts/portraits/dots/browser/detail.mts';
 import { cleanMargins, frame, plan, type Photo } from '../scripts/portraits/dots/browser/plan.mts';
 import { fitter, calmCloth } from '../scripts/portraits/dots/browser/fit.mts';
+import { compose, cut, pen } from '../scripts/portraits/dots/browser/pen.mts';
 import { trim } from '../scripts/portraits/dots/browser/trim.mts';
 
 function synthetic(): Photo {
@@ -263,4 +264,148 @@ test('visual edits need consistent verification across blur levels', () => {
   expect(chooseVisualEdit(drawing, () => ({ ...check, standard: [] }))).toEqual([]);
   expect(chooseVisualEdit(drawing, () => ({ ...check, source: [0.2, -0.01, 0.2] }))).toEqual([]);
   expect(visualEdits({ width: 64, dots })).toEqual([]);
+});
+
+// A lit head over a dark coat, with a face laid out where the landmarks say.
+function sitter(marks = true): Photo {
+  const w = 120,
+    h = 160,
+    n = w * h;
+  const cx = 60,
+    cy = 60;
+  const disc = (x: number, y: number, rx: number, ry: number) =>
+    Float32Array.from({ length: n }, (_, i) =>
+      (((i % w) - x) / rx) ** 2 + ((((i / w) | 0) - y) / ry) ** 2 <= 1 ? 1 : 0,
+    );
+  const face = disc(cx, cy, 24, 32),
+    skull = disc(cx, cy - 5, 29, 36);
+  const coat = Float32Array.from({ length: n }, (_, i) =>
+    i / w > 98 && Math.abs((i % w) - cx) < 45 ? 1 : 0,
+  );
+  const hair = skull.map((v, i) => (v && !face[i] ? 1 : 0));
+  const points = Array.from({ length: 478 }, () => ({ x: cx, y: cy }));
+  const ring = [
+    10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152,
+    148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109,
+  ];
+  ring.forEach((j, k) => {
+    const a = (2 * Math.PI * k) / ring.length;
+    points[j] = { x: cx + 24 * Math.sin(a), y: cy - 32 * Math.cos(a) };
+  });
+  const row = (ids: number[], x0: number, x1: number, y: number, bend = 0) =>
+    ids.forEach((j, k) => {
+      const t = k / (ids.length - 1);
+      points[j] = { x: x0 + (x1 - x0) * t, y: y - bend * Math.sin(Math.PI * t) };
+    });
+  row([33, 246, 161, 160, 159, 158, 157, 173, 133], 43, 54, 55, 2);
+  row([33, 7, 163, 144, 145, 153, 154, 155, 133], 43, 54, 55, -2);
+  row([362, 398, 384, 385, 386, 387, 388, 466, 263], 66, 77, 55, 2);
+  row([362, 382, 381, 380, 374, 373, 390, 249, 263], 66, 77, 55, -2);
+  row([70, 63, 105, 66, 107], 42, 55, 48, 1);
+  row([336, 296, 334, 293, 300], 65, 78, 48, 1);
+  row([78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], 51, 69, 78);
+  points[468] = { x: 48.5, y: 55 };
+  points[473] = { x: 71.5, y: 55 };
+  const dark = new Float32Array(n);
+  if (marks)
+    for (const [x, y, rx, ry] of [
+      [48.5, 55, 6, 2.6],
+      [71.5, 55, 6, 2.6],
+      [60, 78, 9, 2],
+    ])
+      disc(x, y, rx, ry).forEach((v, i) => v && (dark[i] = 1));
+  const light = Float32Array.from({ length: n }, (_, i) =>
+    dark[i] ? 0.1 : face[i] ? 0.8 : hair[i] || coat[i] ? 0.12 : 0.6,
+  );
+  const empty = new Float32Array(n);
+  const body = coat.map((v, i) => Math.max(v, skull[i]));
+  const backdrop = body.map((v) => 1 - v);
+  return {
+    w,
+    h,
+    points,
+    light,
+    head: skull,
+    body,
+    regions: [backdrop, hair, empty, face, coat, empty],
+  };
+}
+
+const inkIn = (text: string, x0: number, x1: number, y0: number, y1: number) => {
+  let ink = 0;
+  text.split('\n').forEach((line, y) =>
+    [...line].forEach((c, x) => {
+      if (c === ' ' || x < x0 || x >= x1 || y < y0 || y >= y1) return;
+      for (let b = c.charCodeAt(0) - 0x2800; b; b >>= 1) ink += b & 1;
+    }),
+  );
+  return ink;
+};
+
+test('pen composition keeps the head, stays bounded and widens to the full picture', () => {
+  const photo = sitter();
+  let last = 0;
+  for (const cols of [8, 16, 32, 64, 128]) {
+    const f = compose(photo, cols, true);
+    expect(f.scale).toBeGreaterThanOrEqual(last);
+    last = f.scale;
+    expect(f.x).toBeGreaterThanOrEqual(0);
+    expect(f.y).toBeGreaterThanOrEqual(0);
+    expect(f.x + f.scale * photo.w).toBeLessThanOrEqual(photo.w + 1e-6);
+    expect(f.y + f.scale * photo.h).toBeLessThanOrEqual(photo.h + 1e-6);
+    expect(f.y).toBeLessThan(28);
+  }
+  expect(last).toBe(1);
+  expect(compose(photo, 8, false)).toEqual({ scale: 1, x: 0, y: 0 });
+  const small = cut(photo, compose(photo, 8, true));
+  expect(small.light.every(Number.isFinite)).toBe(true);
+});
+
+test('pen output is deterministic Braille text at the requested width', () => {
+  const photo = sitter();
+  const before = photo.light.slice();
+  for (const cols of [8, 16, 32]) {
+    const text = pen(photo, cols);
+    expect(text).toMatch(/^[ \n\u2801-\u28ff]+$/);
+    expect(Math.max(...text.split('\n').map((l) => l.length))).toBeLessThanOrEqual(cols);
+    expect(pen(photo, cols)).toBe(text);
+  }
+  expect(photo.light).toEqual(before);
+});
+
+test('pen strokes need marks in the photograph', () => {
+  const cols = 16;
+  const face = (photo: Photo) => {
+    const f = compose(photo, cols, true),
+      text = pen(photo, cols),
+      rows = text.split('\n').length;
+    const col = (x: number) => ((x - f.x) / f.scale / photo.w) * cols;
+    const row = (y: number) => ((y - f.y) / f.scale / photo.h) * rows;
+    return inkIn(
+      text,
+      Math.ceil(col(43)),
+      Math.floor(col(77)),
+      Math.floor(row(50)),
+      Math.ceil(row(82)),
+    );
+  };
+  expect(face(sitter())).toBeGreaterThan(8);
+  expect(face(sitter(false))).toBeLessThan(0.35 * face(sitter()));
+});
+
+test('a tonal face needs the fitter, and strokes can be forced', () => {
+  const atlas = new Uint8Array(256 * 12 * 24);
+  const order = [1, 8, 2, 16, 4, 32, 64, 128];
+  for (let i = 0; i < atlas.length; i++) {
+    const x = i % 12,
+      y = ((i / 12) | 0) % 24;
+    const dot = 2 * ((y / 6) | 0) + ((x / 6) | 0);
+    const round = Math.hypot((x % 6) - 2.5, (y % 6) - 2.5) < 2.4;
+    if (round && ((i / 288) | 0) & order[dot]) atlas[i] = 255;
+  }
+  const photo = sitter(),
+    fit = fitter(atlas);
+  expect(pen(photo, 32, { fit, faces: 'strokes' })).toBe(pen(photo, 32));
+  expect(pen(photo, 32, { fit })).not.toBe(pen(photo, 32));
+  expect(pen(photo, 8, { fit })).toBe(pen(photo, 8));
 });

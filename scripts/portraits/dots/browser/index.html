@@ -79,7 +79,16 @@
         <option value="full">Full portrait</option>
       </select></label
     >
-    <label><input type="checkbox" checked /> Face detail at 8 and 16 columns</label
+    <label
+      >Drawing
+      <select id="style">
+        <option value="auto">Pen</option>
+        <option value="strokes">Pen, stroke face</option>
+        <option value="tone">Pen, tonal face</option>
+        <option value="fit">Glyph fit (previous)</option>
+      </select></label
+    >
+    <label><input type="checkbox" checked disabled /> Face detail at 8 and 16 columns</label
     ><button disabled>Copy text</button>
   </nav>
   <p role="status">Choose a portrait to start. Processing stays in this browser.</p>

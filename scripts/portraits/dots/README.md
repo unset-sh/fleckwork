@@ -85,6 +85,33 @@ in browser memory. No image is sent to the server.
   under the included SIL Open Font License. MediaPipe Tasks Vision is
   Apache-2.0. Model and font sources are listed in `models.py`.
 
+### Pen drawing
+
+The page's **Drawing** menu starts on `browser/pen.mts`. **Glyph fit
+(previous)** keeps the earlier output for comparison.
+
+* The crop frames the head and shoulders, including tall hair, at small sizes.
+  It widens between 20 and 80 columns until the whole picture fits.
+* Hair and clothes become clean shapes with small islands and holes removed.
+  Diagonal strokes replace solid areas from about 32 columns. One continuous
+  dotted line closes the outline.
+* Faces under 19 dots wide are drawn with strokes: eyes, brows, nose and mouth
+  are placed together, and each needs a matching mark in the photo. Beards
+  and moustaches are not drawn in this mode. **Pen, tonal face** keeps them.
+* Wider faces use the shading from `plan.mts` and `fit.mts` inside the new
+  outline. An eye buried in solid shadow switches that face back to strokes.
+* `artists.json` shifts face shading toward the way artists draw. It holds the
+  mean difference in ink, in percent, between drawn portraits and photographs
+  at each of the 468 landmarks, for faces 15, 30 and 60 dots wide. It was
+  measured on CC0 prints and drawings from the Cleveland Museum of Art, and
+  compared with only 59 photographs. No artwork is included.
+
+```ts
+import { pen } from './browser/pen.mts';
+
+const text = pen(photo, cols, { auto: true, fit, faces: 'auto' });
+```
+
 Run `bun test tests/dots.test.ts` for synthetic geometry and fitting tests.
 Run `bun run check` for the app suite. The browser build and its type check
 are separate because they use the locally cached MediaPipe declarations.

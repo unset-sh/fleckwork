@@ -9,7 +9,7 @@ export interface Photo {
 }
 type Plane = Float32Array;
 const clip = (x: number) => Math.max(0, Math.min(1, x));
-function step(x: number, a: number, b: number) {
+export function step(x: number, a: number, b: number) {
   const v = clip((x - a) / (b - a));
   return v * v * (3 - 2 * v);
 }
@@ -17,7 +17,7 @@ function limit(x: number) {
   return x < 0.44 ? x : 0.44 + 0.1 * Math.tanh((x - 0.44) / 0.1);
 }
 // Three separable sliding windows approximate a Gaussian in linear time.
-function blur(input: Plane, w: number, s: number) {
+export function blur(input: Plane, w: number, s: number) {
   if (s < 0.45) return input;
   let a = input.slice(),
     b = new Float32Array(input.length);
@@ -44,7 +44,7 @@ function blur(input: Plane, w: number, s: number) {
   }
   return a;
 }
-const oval = [
+export const oval = [
   10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176,
   149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109,
 ];
@@ -56,8 +56,8 @@ const parts = [
   [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146],
   [98, 97, 2, 326, 327, 1, 4, 5, 45, 275, 48, 278, 64, 294],
 ];
-type Point = { x: number; y: number };
-function bounds(p: Point[]) {
+export type Point = { x: number; y: number };
+export function bounds(p: Point[]) {
   const x = p.map((q) => q.x),
     y = p.map((q) => q.y);
   const l = Math.min(...x),
@@ -78,7 +78,7 @@ export function frame(photo: Photo, cols: number, auto: boolean) {
     y: Math.max(0, Math.min(h * (1 - scale), cy - 0.453 * h * scale)),
   };
 }
-function sample(a: Plane, w: number, x: number, y: number) {
+export function sample(a: Plane, w: number, x: number, y: number) {
   x = Math.max(0, Math.min(w - 1, x));
   y = Math.max(0, Math.min(a.length / w - 1, y));
   const i = (y | 0) * w + (x | 0),
@@ -88,7 +88,7 @@ function sample(a: Plane, w: number, x: number, y: number) {
   y -= y | 0;
   return (1 - y) * ((1 - x) * a[i] + x * a[j]) + y * ((1 - x) * a[i + d] + x * a[j + d]);
 }
-function expose(light: Plane, mask: Plane, hi: number, range: number, fallback: Plane) {
+export function expose(light: Plane, mask: Plane, hi: number, range: number, fallback: Plane) {
   const hist = new Uint32Array(256);
   let count = 0;
   for (let i = 0; i < light.length; i++)
@@ -109,7 +109,7 @@ function expose(light: Plane, mask: Plane, hi: number, range: number, fallback: 
     end = Math.max(lo + range, quantile(hi));
   return light.map((v) => clip((end - v) / (end - lo)));
 }
-function polygon(w: number, h: number, p: Point[]) {
+export function polygon(w: number, h: number, p: Point[]) {
   const out = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
     const xx: number[] = [];
@@ -181,7 +181,7 @@ export function cleanMargins(mask: Plane, w: number, inside: Plane) {
     if (!keep && count < mask.length * 0.025) for (let j = 0; j < count; j++) mask[queue[j]] = 0;
   }
 }
-export function plan(photo: Photo, cols: number, auto: boolean, detailPass = false) {
+export function plan(photo: Photo, cols: number, auto: boolean, detailPass = false, enlarge = true) {
   if (!Number.isInteger(cols) || cols < 8 || cols > 256) throw Error('Choose 8–256 columns');
   const { scale, x, y } = frame(photo, cols, auto);
   const w = photo.w,
@@ -336,7 +336,7 @@ export function plan(photo: Photo, cols: number, auto: boolean, detailPass = fal
       step(border, -dot * 0.3, dot * 1.2)
     );
   });
-  const zoom = Math.max(1.04, Math.min(scale < 1 ? 1.18 : 1.4, 1 + (11.5 - span) * 0.05));
+  const zoom = !enlarge ? 1 : Math.max(1.04, Math.min(scale < 1 ? 1.18 : 1.4, 1 + (11.5 - span) * 0.05));
   const width = cols * 6,
     height = rows * 12;
   function project(a: Plane) {
