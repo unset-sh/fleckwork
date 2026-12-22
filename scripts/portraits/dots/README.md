@@ -92,16 +92,16 @@ The page's **Drawing** menu starts on `browser/pen.mts`. **Glyph fit
 
 * The crop frames the head and shoulders, including tall hair, at small sizes.
   It widens between 20 and 80 columns until the whole picture fits.
-* Through 20 columns, hair and clothes become clean shapes with small islands
-  and holes removed. Above that they use the shading from `plan.mts` and
-  `fit.mts`. One continuous dotted line closes the outline.
+* Through 20 columns, clothes become clean shapes with small islands and holes
+  removed. Hair does the same below 12 columns. Otherwise both use the shading
+  from `plan.mts` and `fit.mts`. One continuous dotted line closes the outline.
 * Faces use the shading from `plan.mts` and `fit.mts` at every size. From 38
   dots wide, error diffusion gives their shadows soft gradients.
 * **Pen, stroke face** draws the face with strokes instead: eyes, brows, nose
   and mouth are placed together, and each needs a matching mark in the photo.
   It looks tidier at 8 and 16 columns but loses likeness, and it leaves out
-  beards and moustaches. A tonal face with an eye buried in solid shadow
-  also switches to strokes.
+  beards and moustaches. A tonal face under 12 dots wide with an eye
+  buried in solid shadow also switches to strokes. Larger faces keep the shadow.
 * `artists.json` shifts face shading toward the way artists draw. It holds the
   mean difference in ink, in percent, between drawn portraits and photographs
   at each of the 468 landmarks, for faces 15, 30 and 60 dots wide. It was

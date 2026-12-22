@@ -405,23 +405,27 @@ test('a tonal face needs the fitter, and strokes can be forced', () => {
   }
   const photo = sitter(),
     fit = fitter(atlas);
-  expect(pen(photo, 16, { fit, faces: 'strokes' })).toBe(pen(photo, 16));
+  expect(pen(photo, 8, { fit, faces: 'strokes' })).toBe(pen(photo, 8));
   for (const cols of [8, 16])
     expect(pen(photo, cols, { fit })).toBe(pen(photo, cols, { fit, faces: 'tone' }));
   expect(pen(photo, 16, { fit })).not.toBe(pen(photo, 16, { fit, faces: 'strokes' }));
 });
+
+function solidAtlas() {
+  const atlas = new Uint8Array(256 * 12 * 24);
+  const order = [1, 8, 2, 16, 4, 32, 64, 128];
+  for (let i = 0; i < atlas.length; i++)
+    if (((i / 288) | 0) & order[2 * (((((i / 12) | 0) % 24) / 6) | 0) + (((i % 12) / 6) | 0)])
+      atlas[i] = 128;
+  return atlas;
+}
 
 test('shaded clothes keep a fold that clean shapes would drop', () => {
   const photo = sitter();
   const folded = { ...photo, light: photo.light.slice() };
   for (let y = 108; y < 160; y++)
     for (let x = 40; x < 44; x++) folded.light[y * photo.w + x] = 0.55;
-  const atlas = new Uint8Array(256 * 12 * 24);
-  const order = [1, 8, 2, 16, 4, 32, 64, 128];
-  for (let i = 0; i < atlas.length; i++)
-    if (((i / 288) | 0) & order[2 * (((((i / 12) | 0) % 24) / 6) | 0) + (((i % 12) / 6) | 0)])
-      atlas[i] = 128;
-  const fit = fitter(atlas);
+  const fit = fitter(solidAtlas());
   // The coat starts at two thirds of the picture height at this full framing.
   const coat = (p: Photo) => {
     const text = pen(p, 48, { auto: false, fit }),
@@ -448,4 +452,21 @@ test('soft shadows get lighter as the light does', () => {
   };
   expect(cheek(0.2)).toBeGreaterThan(cheek(0.5));
   expect(cheek(0.5)).toBeGreaterThan(cheek(0.8));
+});
+
+test('a face half in shadow keeps its shadow except at the tiniest size', () => {
+  const photo = sitter();
+  const light = photo.light.map((v, i) => (i % photo.w < 62 && photo.regions[3][i] ? 0.1 : v));
+  const half = { ...photo, light };
+  const ink = (text: string, cols: number) => {
+    const f = compose(half, cols, true),
+      rows = text.split('\n').length;
+    const col = (x: number) => Math.round(((x - f.x) / f.scale / photo.w) * cols);
+    const row = (y: number) => Math.round(((y - f.y) / f.scale / photo.h) * rows);
+    return (a: number, b: number) => inkIn(text, col(a), col(b), row(50), row(80));
+  };
+  const fit = fitter(solidAtlas());
+  const tone = ink(pen(half, 16, { fit }), 16);
+  expect(tone(42, 58)).toBeGreaterThan(2 * tone(62, 78));
+  expect(pen(half, 8, { fit })).toBe(pen(half, 8, { fit, faces: 'strokes' }));
 });
