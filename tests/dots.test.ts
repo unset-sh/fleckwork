@@ -127,3 +127,25 @@ test('a flat face with no shadow evidence stays blank', () => {
   refineFace(grid, 8, 0, 0, guide, field(), field(1));
   expect(grid).toEqual(new Uint8Array(16));
 });
+
+test('a tiny pale face retains supported ink without filling its blank areas', () => {
+  const field = (value = 0) => new Float32Array(8 * 6 * 24).fill(value);
+  const grid = new Uint8Array(16);
+  grid[0] = 1;
+  const inside = field();
+  for (let y = 0; y < 3; y++) inside.fill(1, y * 48, y * 48 + 6);
+  const guide = { light: field(0.5), skin: field(0.2), inside, hair: field(), marks: field(), cropped: false };
+  refineFace(grid, 8, 0, 0, guide, field(0.45), field(1));
+  expect(grid[0]).toBe(1);
+});
+
+test('a weak shadow cannot displace an existing dot on a 16-column face', () => {
+  const field = (value = 0) => new Float32Array(16 * 6 * 24).fill(value);
+  const grid = new Uint8Array(32);
+  grid[0] = 1;
+  const marks = field();
+  for (let y = 0; y < 3; y++) marks.fill(1, y * 96 + 3, y * 96 + 6);
+  const guide = { light: field(0.5), skin: field(), inside: field(1), hair: field(), marks, cropped: false };
+  refineFace(grid, 16, 0, 0, guide, field(0.1), field(1));
+  expect(grid[0]).toBe(1);
+});

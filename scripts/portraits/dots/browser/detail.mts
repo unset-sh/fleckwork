@@ -99,15 +99,45 @@ export function refineFace(
     } else if (cols === 8 && !small) {
       next = 0.75 * s + 0.85 * m + 0.4 * local + base > 0.54;
     }
-    return { cell, bit, on, next, softer: 0.55 * s + 0.25 * m + 0.25 * local + base > 0.476 };
+    return { cell, bit, on, next, s, m, tone: tone[i], softer: 0.55 * s + 0.25 * m + 0.25 * local + base > 0.476 };
   });
   // If sparse marks disappear, restore softer local shadow evidence.
   const recover =
     cols === 8 &&
     guide.cropped &&
     edits.filter((e) => e.next).length < Math.max(3, 0.65 * edits.filter((e) => e.on).length);
+  const count = edits.length;
+  const original = edits.filter((e) => e.on).length;
+  const density = original / count;
+  const proposed = edits.filter((e) => (recover ? e.softer : e.next)).length;
+  const meanShadow = edits.reduce((sum, e) => sum + e.s, 0) / count;
+  const peakMark = Math.max(...edits.map((e) => e.m));
+
+  // On tiny faces one misplaced dot can replace an entire feature. Adjust
+  // the evidence required for a change using the original ink budget.
   for (const e of edits) {
-    if (recover ? e.softer : e.next) grid[e.cell] |= e.bit;
+    let draw = recover ? e.softer : e.next;
+    const support = (e.m + e.tone) / 2;
+    if (cols === 16) {
+      if (proposed <= original) {
+        // Avoid trading an existing mark for a weak shadow.
+        if (e.tone < 0.3) draw = e.on;
+      } else if (density < 0.1 && original >= 4) {
+        // Pale faces with a few anchor dots can support deeper shadows.
+        draw ||= e.s >= 0.5;
+      } else if (count >= 100 && density >= 0.2 && density < 0.25) {
+        draw = e.on || (draw && support >= 0.1);
+      }
+    } else if (guide.cropped) {
+      if (proposed >= 0.3 * count && meanShadow < 0.5) draw ||= e.tone >= 0.3;
+      else if (density < 0.1) draw ||= e.on && e.s >= 0.8;
+    } else if (count < 30) {
+      if (meanShadow < 0.4) draw ||= e.on && support >= 0.2;
+      else if (peakMark < 0.25 && support < 0.3) draw = e.on;
+    } else if (density >= 0.25) {
+      draw &&= e.on || e.s >= 0.4;
+    }
+    if (draw) grid[e.cell] |= e.bit;
     else grid[e.cell] &= ~e.bit;
   }
 }
