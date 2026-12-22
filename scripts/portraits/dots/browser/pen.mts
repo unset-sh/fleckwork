@@ -44,8 +44,6 @@ const sides = [
 ];
 
 const bits = [1, 8, 2, 16, 4, 32, 64, 128];
-// Face width in dots below which a face half in shadow stops reading as one
-const tinySpan = 12;
 // Face width in dots from which shadows get soft gradients
 const gradientSpan = 38;
 // Planned ink of a completely filled cell
@@ -595,64 +593,44 @@ export function pen(
     }
   }
   // Tone carries a likeness better than strokes.
-  let tonal = faces === 'tone';
+  const tonal = fit !== undefined && faces === 'tone';
   if (fit && (tonal || shadeHair)) {
-    const guide = plan(cut(photo, frame), cols, false, true, false);
-    if (guide.rows === rows) {
-      // Both planes use the same samples, so the artists' emphasis applies directly.
-      // It can only strengthen shading the photo already has.
-      const lean = 0.9 + 0.6 * step(span, 24, 48);
-      const ink = guide.ink.map((v, i) =>
-        clip(v + Math.min(shadeBody ? 0.5 * v : v > 0.02 ? 1 : 0, lean * emphasis[i] * inside[i])),
-      );
-      const text = fit(ink, guide.face, cols, rows, undefined, guide.evidence).split('\n');
-      const fitted = Uint8Array.from(dots, (_, i) => {
-        // The plan fades out at the picture border, so the border repeats the dots beside it.
-        const x = Math.max(1, Math.min(W - 2, i % W)),
-          y = Math.max(1, Math.min(H - 2, (i / W) | 0));
-        const code = text[y >> 2].charCodeAt(x >> 1);
-        return code !== 32 && code & bits[2 * (y % 4) + (x % 2)] ? 1 : 0;
-      });
-      // One shading for hair, clothes and neck, so folds and shadows follow the form.
-      if (shadeHair)
-        for (let i = 0; i < dots.length; i++)
-          if (figure[i] && !inFace[i] && !edge[i] && (shadeBody || dotHair[i] > 0.4))
-            dots[i] = fitted[i];
-      // Large faces have room for soft gradients instead of hard shadow edges.
-      const face =
-        span >= gradientSpan
-          ? diffuse(
-              dot(ink).map((v) => 1.08 * clip(v / fullInk) ** 1.25),
-              W,
-              Uint8Array.from(figure, (v, i) => (v && !edge[i] ? 1 : 0)),
-            )
-          : fitted;
-      const shaded = dots.slice();
-      if (tonal)
-        for (let i = 0; i < dots.length; i++) if (inFace[i] && !edge[i]) shaded[i] = face[i];
-      // On the tiniest faces an eye buried in shadow leaves no face, so draw strokes.
-      // Larger faces keep the shadow: it is part of the likeness.
-      const buried =
-        span < tinySpan &&
-        eyes.some(({ ids, k }) => {
-          const box = bounds([...ids, ...lower[k]].map((j) => p[j]));
-          let ink = 0,
-            count = 0;
-          for (let y = Math.floor(box.cy - 0.1 * span); y <= box.cy + 0.13 * span; y++)
-            for (let x = Math.floor(box.cx - 0.8 * box.fw); x <= box.cx + 0.8 * box.fw; x++) {
-              const i = y * W + x;
-              if (x < 0 || x >= W || y < 0 || y >= H || !inFace[i]) continue;
-              count++;
-              ink += shaded[i];
-            }
-          return count > 0.12 * span && ink > 0.86 * count;
-        });
-      if (buried) tonal = false;
-      if (tonal) {
-        dots.set(shaded);
-        facial.length = 0;
-      }
-    } else tonal = false;
+    const guide = plan(cut(photo, frame), cols, false, true, {
+      rows,
+      scale: frame.scale,
+    });
+    // Both planes use the same samples, so the artists' emphasis applies directly.
+    // It can only strengthen shading the photo already has.
+    const lean = 0.9 + 0.6 * step(span, 24, 48);
+    const ink = guide.ink.map((v, i) =>
+      clip(v + Math.min(shadeBody ? 0.5 * v : v > 0.02 ? 1 : 0, lean * emphasis[i] * inside[i])),
+    );
+    const text = fit(ink, guide.face, cols, rows, undefined, guide.evidence).split('\n');
+    const fitted = Uint8Array.from(dots, (_, i) => {
+      // The plan fades out at the picture border, so the border repeats the dots beside it.
+      const x = Math.max(1, Math.min(W - 2, i % W)),
+        y = Math.max(1, Math.min(H - 2, (i / W) | 0));
+      const code = text[y >> 2].charCodeAt(x >> 1);
+      return code !== 32 && code & bits[2 * (y % 4) + (x % 2)] ? 1 : 0;
+    });
+    // One shading for hair, clothes and neck, so folds and shadows follow the form.
+    if (shadeHair)
+      for (let i = 0; i < dots.length; i++)
+        if (figure[i] && !inFace[i] && !edge[i] && (shadeBody || dotHair[i] > 0.4))
+          dots[i] = fitted[i];
+    // Large faces have room for soft gradients instead of hard shadow edges.
+    const face =
+      span >= gradientSpan
+        ? diffuse(
+            dot(ink).map((v) => 1.08 * clip(v / fullInk) ** 1.25),
+            W,
+            Uint8Array.from(figure, (v, i) => (v && !edge[i] ? 1 : 0)),
+          )
+        : fitted;
+    if (tonal) {
+      for (let i = 0; i < dots.length; i++) if (inFace[i] && !edge[i]) dots[i] = face[i];
+      facial.length = 0;
+    }
   }
   // Clear a rim of paper around the features, then draw them.
   const own = new Set(facial.map(([x, y]) => y * W + x));

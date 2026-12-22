@@ -454,7 +454,7 @@ test('soft shadows get lighter as the light does', () => {
   expect(cheek(0.5)).toBeGreaterThan(cheek(0.8));
 });
 
-test('a face half in shadow keeps its shadow except at the tiniest size', () => {
+test('a face half in shadow keeps its shadow', () => {
   const photo = sitter();
   const light = photo.light.map((v, i) => (i % photo.w < 62 && photo.regions[3][i] ? 0.1 : v));
   const half = { ...photo, light };
@@ -468,5 +468,35 @@ test('a face half in shadow keeps its shadow except at the tiniest size', () => 
   const fit = fitter(solidAtlas());
   const tone = ink(pen(half, 16, { fit }), 16);
   expect(tone(42, 58)).toBeGreaterThan(2 * tone(62, 78));
-  expect(pen(half, 8, { fit })).toBe(pen(half, 8, { fit, faces: 'strokes' }));
+});
+
+test('every width gets the shaded face, whatever the crop rounds to', () => {
+  // An odd picture shape makes the cropped picture round to other row counts.
+  const base = sitter();
+  const h = 157;
+  const trim = (a: Float32Array) => a.slice(0, base.w * h);
+  const photo: Photo = {
+    ...base,
+    h,
+    light: trim(base.light),
+    head: trim(base.head),
+    body: trim(base.body),
+    regions: base.regions.map(trim),
+  };
+  for (let cols = 8; cols <= 40; cols++) {
+    let calls = 0;
+    const text = pen(photo, cols, {
+      fit: (ink, _face, width, rows) => {
+        calls++;
+        expect(ink.length).toBe(width * 6 * rows * 12);
+        return Array(rows).fill('\u28ff'.repeat(width)).join('\n');
+      },
+    });
+    expect(calls).toBe(1);
+    const f = compose(photo, cols, true),
+      lines = text.split('\n');
+    const x = Math.floor(((60 - f.x) / f.scale / photo.w) * cols),
+      y = Math.floor(((66 - f.y) / f.scale / photo.h) * lines.length);
+    expect(lines[y][x]).toBe('\u28ff');
+  }
 });

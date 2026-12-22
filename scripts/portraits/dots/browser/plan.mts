@@ -181,13 +181,20 @@ export function cleanMargins(mask: Plane, w: number, inside: Plane) {
     if (!keep && count < mask.length * 0.025) for (let j = 0; j < count; j++) mask[queue[j]] = 0;
   }
 }
-// Set `whole` to false for a picture that is already cropped: no enlarged head, no margin cleanup.
-export function plan(photo: Photo, cols: number, auto: boolean, detailPass = false, whole = true) {
+// Pass `cropped` for a picture that was already composed: its row count and scale are
+// fixed, the head is not enlarged and the margins are left alone.
+export function plan(
+  photo: Photo,
+  cols: number,
+  auto: boolean,
+  detailPass = false,
+  cropped?: { rows: number; scale: number },
+) {
   if (!Number.isInteger(cols) || cols < 8 || cols > 256) throw Error('Choose 8–256 columns');
   const { scale, x, y } = frame(photo, cols, auto);
   const w = photo.w,
     h = photo.h,
-    rows = Math.max(1, Math.round(((h / w) * cols) / 1.958333333));
+    rows = cropped?.rows ?? Math.max(1, Math.round(((h / w) * cols) / 1.958333333));
   const crop = (a: Plane) =>
     scale === 1 ? a : a.map((_, i) => sample(a, w, x + (i % w) * scale, y + ((i / w) | 0) * scale));
   const light = crop(photo.light),
@@ -208,7 +215,7 @@ export function plan(photo: Photo, cols: number, auto: boolean, detailPass = fal
     w,
     0.12 * dot,
   );
-  if (scale === 1 && whole) cleanMargins(mask, w, inside);
+  if (scale === 1 && !cropped) cleanMargins(mask, w, inside);
   const face = blur(
     inside.map((v, i) =>
       Math.max(
@@ -337,7 +344,7 @@ export function plan(photo: Photo, cols: number, auto: boolean, detailPass = fal
       step(border, -dot * 0.3, dot * 1.2)
     );
   });
-  const zoom = !whole ? 1 : Math.max(1.04, Math.min(scale < 1 ? 1.18 : 1.4, 1 + (11.5 - span) * 0.05));
+  const zoom = cropped ? 1 : Math.max(1.04, Math.min(scale < 1 ? 1.18 : 1.4, 1 + (11.5 - span) * 0.05));
   const width = cols * 6,
     height = rows * 12;
   function project(a: Plane) {
@@ -372,7 +379,7 @@ export function plan(photo: Photo, cols: number, auto: boolean, detailPass = fal
           inside: project(inside),
           hair: project(hairClass),
           marks: project(marks),
-          cropped: scale < 1,
+          cropped: (cropped?.scale ?? scale) < 1,
         }
       : undefined;
   const headBox = {

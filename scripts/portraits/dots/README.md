@@ -100,8 +100,7 @@ The page's **Drawing** menu starts on `browser/pen.mts`. **Glyph fit
 * **Pen, stroke face** draws the face with strokes instead: eyes, brows, nose
   and mouth are placed together, and each needs a matching mark in the photo.
   It looks tidier at 8 and 16 columns but loses likeness, and it leaves out
-  beards and moustaches. A tonal face under 12 dots wide with an eye
-  buried in solid shadow also switches to strokes. Larger faces keep the shadow.
+  beards and moustaches.
 * `artists.json` shifts face shading toward the way artists draw. It holds the
   mean difference in ink, in percent, between drawn portraits and photographs
   at each of the 468 landmarks, for faces 15, 30 and 60 dots wide. It was
