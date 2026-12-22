@@ -1,4 +1,9 @@
 import { expect, test } from 'bun:test';
+import {
+  chooseComposition,
+  measureComposition,
+  trainComposition,
+} from '../scripts/portraits/dots/browser/composition.mts';
 import { proportions } from '../scripts/portraits/dots/browser/proportions.mts';
 import { refineFace } from '../scripts/portraits/dots/browser/detail.mts';
 import { cleanMargins, frame, plan, type Photo } from '../scripts/portraits/dots/browser/plan.mts';
@@ -196,4 +201,34 @@ test('head expansion stays continuous and compresses the torso inside the same f
   const tight = proportions(w, h, { ...head, cy: 60 }, 0.2);
   expect(h - tight.shoulder).toBeCloseTo(0.7 * (h - tight.neck));
   expect(proportions(w, h, { ...head, cy: 65 }, 0.2).amount).toBe(0);
+});
+
+test('composition requires a consistent gain and protects the torso', () => {
+  const views = (source: number) => Array.from({ length: 6 }, () => ({ source, calibration: [0, 0.2] }));
+  const base = measureComposition(0, [20, 40, 8], views(0.1));
+  const good = measureComposition(0.06, [23, 38, 9], views(0.23));
+  expect(chooseComposition(base, [good])).toBe(good);
+  const weak = views(0.3);
+  weak[5].source = 0.09;
+  expect(chooseComposition(base, [
+    measureComposition(0.1, [26, 30, 10], views(0.3)),
+    measureComposition(0.1, [24, 38, 9], weak),
+    measureComposition(0.1, [24, 38, 9], views(0.3).slice(1)),
+    measureComposition(0.1, [24, 38, 9], views(0.3).map(() => ({ source: 0.3, calibration: [0, 0] }))),
+  ])).toBe(base);
+  expect(chooseComposition(good, [measureComposition(0.1, [26, 38, 10], views(0.5))])).toBe(good);
+});
+
+test('composition training learns a preference from paired observations', () => {
+  const sample = (source: number) => measureComposition(
+    0.05, [12, 20, 5], Array.from({ length: 6 }, () => ({ source, calibration: [0, 0.2] })),
+  );
+  const baseline = { ...sample(0.1), gain: 0 };
+  const weights = trainComposition([
+    { baseline, trial: sample(0.3), improved: true },
+    { baseline, trial: sample(-0.1), improved: false },
+  ]);
+  expect(weights.every(Number.isFinite)).toBe(true);
+  expect(weights[5]).toBeGreaterThan(0);
+  expect(() => trainComposition([])).toThrow();
 });

@@ -109,3 +109,32 @@ shift and compresses the area below the neck by at most 30%. The actual
 fractional enlargement is `warp.amount`. Hats and long hair can extend
 outside the estimated region. Enlargement can erase small features during
 refitting. There is no automatic selection of a winning size.
+
+### Composition ranker (offline research)
+
+`browser/composition.mts` contains an 11-coefficient logistic model and
+training routine. The default weights were fitted on 24 portraits. The
+browser study does not load a face verifier. The ranker needs similarity
+measurements from the offline SFace experiment before it can make a choice.
+
+* Generate a baseline and trials with the same grid, shift and crop. Count
+  ink dots above and below the transformed neck and in the transformed
+  face mask. Face ink is a subset of head ink.
+* For each drawing, render JuliaMono at 40 px, line height 1.175. Blur
+  with Gaussian sigmas of 0.43, 0.27 and 0.57 dot pitches, normalize
+  contrast and align to 112 × 112 using the source landmarks. Repeat
+  with landmarks adjusted for the head transform. Use the same view order
+  for every drawing, including the baseline.
+* Pass the six sets of cosine similarities to `measureComposition`. Each
+  includes the source photo and a fixed calibration bank of training
+  photos, excluding the sitter. The repository contains no face vectors.
+  Use `chooseComposition(baseline, trials)` on the resulting measurements.
+  It returns the original object, so callers can attach the drawing text.
+* For retraining, label a trial positive only when its source rank improves
+  in at least one view and never falls in any view. Keep all widths and
+  crops of each source together when splitting data. Pass the paired
+  observations to `trainComposition` and use the returned weights as the
+  third argument to `chooseComposition`.
+
+This score depends on the verifier and calibration set. It cannot establish
+human preference or guarantee that an unfamiliar portrait will improve.
