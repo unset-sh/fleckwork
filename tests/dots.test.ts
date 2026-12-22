@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { chooseVisualEdit, trainVisual, visualDrawing, visualEdits } from '../scripts/portraits/dots/browser/visual.mts';
 import {
   chooseComposition,
   measureComposition,
@@ -231,4 +232,35 @@ test('composition training learns a preference from paired observations', () => 
   expect(weights.every(Number.isFinite)).toBe(true);
   expect(weights[5]).toBeGreaterThan(0);
   expect(() => trainComposition([])).toThrow();
+});
+
+test('visual scoring respects Braille bits, face coverage and protected hair', () => {
+  const field = (value = 0) => new Float32Array(48 * 12).fill(value);
+  const guide = { light: field(0.5), skin: field(0.6), inside: field(1), hair: field(), marks: field(1), cropped: false };
+  const drawing = visualDrawing('⠁       ', 0, 0, guide, field(1), field(0.5));
+  expect(drawing.dots.filter((p) => p.on)).toHaveLength(1);
+  expect(drawing.dots[0].on).toBe(1);
+  expect(visualEdits(drawing).length).toBeGreaterThan(0);
+  expect(visualEdits(drawing).every((p) => !p.indices.includes(0))).toBe(true);
+  guide.hair.fill(1);
+  expect(visualEdits(visualDrawing('        ', 0, 0, guide, field(1), field(1)))).toEqual([]);
+  guide.hair.fill(0);
+  expect(visualEdits(visualDrawing('        ', 0, 0, guide, field(), field(1)))).toEqual([]);
+  expect(() => visualDrawing('bad', 0, 0, guide, field(), field())).toThrow();
+});
+
+test('visual edits need consistent verification across blur levels', () => {
+  const dots = Array.from({ length: 64 }, (_, i) => ({
+    editable: true, on: i % 2, light: 0.5, dark: 0.2, skin: 0.6, marks: 0.8, peak: 0.9, ink: 0.5,
+  }));
+  const drawing = { width: 16, dots };
+  expect(trainVisual([drawing]).every(Number.isFinite)).toBe(true);
+  expect(() => trainVisual([])).toThrow();
+  const strong = [0.2, 0.2, 0.2];
+  const check = { source: strong, centered: strong, standard: strong };
+  expect(chooseVisualEdit(drawing, () => check).length).toBeGreaterThan(0);
+  expect(chooseVisualEdit(drawing, () => undefined)).toEqual([]);
+  expect(chooseVisualEdit(drawing, () => ({ ...check, standard: [] }))).toEqual([]);
+  expect(chooseVisualEdit(drawing, () => ({ ...check, source: [0.2, -0.01, 0.2] }))).toEqual([]);
+  expect(visualEdits({ width: 64, dots })).toEqual([]);
 });

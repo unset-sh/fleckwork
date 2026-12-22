@@ -138,3 +138,26 @@ measurements from the offline SFace experiment before it can make a choice.
 
 This score depends on the verifier and calibration set. It cannot establish
 human preference or guarantee that an unfamiliar portrait will improve.
+
+### Local visual evaluator
+
+`browser/visual.mts` is a separate experiment. Use `visualDrawing` with
+the fitted Braille text, winning shift, and matching projected planes after
+any proportion adjustment. It returns one observation per dot. Keep all
+views of one portrait in the same training or evaluation group.
+
+`trainVisual` fits a 14-weight logistic model of the center dot given its
+neighbors and source signals. Each observed patch is paired with its
+center flipped. The stored weights use 5,691 editable patches from 24
+portraits. These labels capture the existing drawing style, without a
+human preference signal.
+
+`visualEdits` ranks additions of up to three dots inside the face.
+`chooseVisualEdit` returns the first proposal passing an external similarity
+check, or an empty array. Indices are row-major across the dot grid.
+The verifier callback compares each trial against the **same baseline**
+using the composition experiment's photo bank. Supply changes in source
+similarity, centered similarity, and standardized similarity for the
+three blur levels. Include the three adjusted views when proportions
+changed. The small evaluator alone does not perform this verification.
+The default renderer does not invoke either step.
