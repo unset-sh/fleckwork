@@ -10,6 +10,9 @@ Each entry in `examples.json` links to the museum record and supplies the previo
 full-frame drawing, normalized face box and feature centers, a sampled shadow
 guide and the expected result. The original photos are excluded.
 
+A separate Python prototype in [`dots/`](dots/README.md) draws from the photo at
+8 to 256 columns.
+
 ## Where to experiment
 
 Start with `refinePortrait` in `portrait.ts`. Each character encodes two columns
