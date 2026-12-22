@@ -44,8 +44,6 @@ const sides = [
 ];
 
 const bits = [1, 8, 2, 16, 4, 32, 64, 128];
-// Face width in dots from which tone beats strokes
-const tonalSpan = 19;
 // Face width in dots from which shadows get soft gradients
 const gradientSpan = 38;
 // Planned ink of a completely filled cell
@@ -53,10 +51,10 @@ const fullInk = 0.5;
 
 export interface PenOptions {
   auto?: boolean;
-  // Supply the glyph fitter to give larger faces the tonal drawing.
+  // Needed for tonal shading. Without it faces are strokes and clothes are flat shapes.
   fit?: ReturnType<typeof fitter>;
-  // Strokes look tidier on tiny faces, tone keeps more of the person.
-  faces?: 'auto' | 'strokes' | 'tone';
+  // Tone keeps more of the person, strokes look tidier on tiny faces.
+  faces?: 'tone' | 'strokes';
 }
 
 // Small drawings show head and shoulders; from 48 columns the whole picture fits.
@@ -239,7 +237,7 @@ function withoutMargins(photo: Photo): Photo {
 export function pen(
   source: Photo,
   cols: number,
-  { auto = true, fit, faces = 'auto' }: PenOptions = {},
+  { auto = true, fit, faces = 'tone' }: PenOptions = {},
 ) {
   if (!Number.isInteger(cols) || cols < 8 || cols > 256) throw Error('Choose 8–256 columns');
   const shadeBody = cols > 20;
@@ -593,8 +591,8 @@ export function pen(
       }
     }
   }
-  // With enough dots, tone carries a likeness better than strokes.
-  let tonal = faces === 'tone' || (faces === 'auto' && (span >= tonalSpan || cols >= 32));
+  // Tone carries a likeness better than strokes.
+  let tonal = faces === 'tone';
   if (fit && (tonal || shadeBody)) {
     const guide = plan(cut(photo, frame), cols, false, true, false);
     if (guide.rows === rows) {

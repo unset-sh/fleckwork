@@ -12,7 +12,7 @@ self.onmessage = async ({
     cols: number;
     auto: boolean;
     detail: boolean;
-    style: 'auto' | 'strokes' | 'tone' | 'fit';
+    style: 'tone' | 'strokes' | 'fit';
     id: number;
   };
 }) => {

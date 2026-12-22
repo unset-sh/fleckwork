@@ -406,8 +406,9 @@ test('a tonal face needs the fitter, and strokes can be forced', () => {
   const photo = sitter(),
     fit = fitter(atlas);
   expect(pen(photo, 16, { fit, faces: 'strokes' })).toBe(pen(photo, 16));
-  expect(pen(photo, 16, { fit, faces: 'tone' })).not.toBe(pen(photo, 16));
-  expect(pen(photo, 8, { fit })).toBe(pen(photo, 8));
+  for (const cols of [8, 16])
+    expect(pen(photo, cols, { fit })).toBe(pen(photo, cols, { fit, faces: 'tone' }));
+  expect(pen(photo, 16, { fit })).not.toBe(pen(photo, 16, { fit, faces: 'strokes' }));
 });
 
 test('shaded clothes keep a fold that clean shapes would drop', () => {

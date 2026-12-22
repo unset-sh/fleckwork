@@ -95,13 +95,13 @@ The page's **Drawing** menu starts on `browser/pen.mts`. **Glyph fit
 * Through 20 columns, hair and clothes become clean shapes with small islands
   and holes removed. Above that they use the shading from `plan.mts` and
   `fit.mts`. One continuous dotted line closes the outline.
-* Below 32 columns, faces under 19 dots wide are drawn with strokes: eyes,
-  brows, nose and mouth are placed together, and each needs a matching mark
-  in the photo. Beards and moustaches are not drawn in this mode. **Pen,
-  tonal face** keeps them.
-* Other faces use the same shading as the clothes. From 38 dots wide, error
-  diffusion gives their shadows soft gradients. An eye buried in solid
-  shadow switches that face back to strokes.
+* Faces use the shading from `plan.mts` and `fit.mts` at every size. From 38
+  dots wide, error diffusion gives their shadows soft gradients.
+* **Pen, stroke face** draws the face with strokes instead: eyes, brows, nose
+  and mouth are placed together, and each needs a matching mark in the photo.
+  It looks tidier at 8 and 16 columns but loses likeness, and it leaves out
+  beards and moustaches. A tonal face with an eye buried in solid shadow
+  also switches to strokes.
 * `artists.json` shifts face shading toward the way artists draw. It holds the
   mean difference in ink, in percent, between drawn portraits and photographs
   at each of the 468 landmarks, for faces 15, 30 and 60 dots wide. It was
@@ -112,7 +112,7 @@ The page's **Drawing** menu starts on `browser/pen.mts`. **Glyph fit
 ```ts
 import { pen } from './browser/pen.mts';
 
-const text = pen(photo, cols, { auto: true, fit, faces: 'auto' });
+const text = pen(photo, cols, { auto: true, fit, faces: 'tone' });
 ```
 
 Run `bun test tests/dots.test.ts` for synthetic geometry and fitting tests.
