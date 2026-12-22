@@ -30,7 +30,9 @@
       flex-wrap: wrap;
       align-items: center;
     }
-    input { max-width: 100%; }
+    input {
+      max-width: 100%;
+    }
     main {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -54,8 +56,10 @@
       margin: 0;
     }
     @media (max-width: 650px) {
-      input { max-width: 100%; }
-    main {
+      input {
+        max-width: 100%;
+      }
+      main {
         grid-template-columns: 1fr;
       }
       canvas {
@@ -75,7 +79,8 @@
         <option value="full">Full portrait</option>
       </select></label
     >
-    <button disabled>Copy text</button>
+    <label><input type="checkbox" checked /> Face detail at 8 and 16 columns</label
+    ><button disabled>Copy text</button>
   </nav>
   <p role="status">Choose a portrait to start. Processing stays in this browser.</p>
   <main>

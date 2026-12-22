@@ -1,5 +1,6 @@
 // Match JuliaMono masks against the target at two visual scales. Work at
 // half resolution (6 × 12 per cell) and update only nearby residuals.
+import { refineFace, type Evidence } from './detail.mts';
 const W = 6,
   H = 12,
   N = W * H,
@@ -51,7 +52,7 @@ export function fitter(bytes: Uint8Array) {
   const cost = raw.map((mask) =>
     Float32Array.from(smooth, (b) => mask.reduce((v, z, j) => v + z * b[inner[j]], 0)),
   );
-  return (ink: Plane, face: Plane, cols: number, rows: number, fabric?: Plane) => {
+  return (ink: Plane, face: Plane, cols: number, rows: number, fabric?: Plane, evidence?: Evidence) => {
     const width = cols * W,
       height = rows * H,
       stride = width + 2 * P;
@@ -158,6 +159,7 @@ export function fitter(bytes: Uint8Array) {
           if (option.score < best.score) best = option;
         }
     if (fabric) calmCloth(best.grid, cols, fabric, best.dx, best.dy);
+    if (evidence) refineFace(best.grid, cols, best.dx, best.dy, evidence, ink, face);
     return Array.from({ length: rows }, (_, r) =>
       Array.from(best.grid.subarray(r * cols, (r + 1) * cols), (g) =>
         g ? String.fromCharCode(0x2800 + g) : ' ',

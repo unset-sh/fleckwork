@@ -181,7 +181,7 @@ export function cleanMargins(mask: Plane, w: number, inside: Plane) {
     if (!keep && count < mask.length * 0.025) for (let j = 0; j < count; j++) mask[queue[j]] = 0;
   }
 }
-export function plan(photo: Photo, cols: number, auto: boolean) {
+export function plan(photo: Photo, cols: number, auto: boolean, detailPass = false) {
   if (!Number.isInteger(cols) || cols < 8 || cols > 256) throw Error('Choose 8–256 columns');
   const { scale, x, y } = frame(photo, cols, auto);
   const w = photo.w,
@@ -363,5 +363,16 @@ export function plan(photo: Photo, cols: number, auto: boolean) {
     cols >= 12 && cols <= 24
       ? project(crop(photo.regions[4]).map((v, i) => v * cloth[i] * (1 - face[i])))
       : undefined;
-  return { ink: project(ink), face: project(face), fabricMask, rows, scale };
+  const evidence =
+    detailPass && (cols === 8 || cols === 16)
+      ? {
+          light: project(light),
+          skin: project(skin),
+          inside: project(inside),
+          hair: project(hairClass),
+          marks: project(marks),
+          cropped: scale < 1,
+        }
+      : undefined;
+  return { ink: project(ink), face: project(face), fabricMask, rows, scale, evidence };
 }

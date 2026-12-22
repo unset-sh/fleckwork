@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { refineFace } from '../scripts/portraits/dots/browser/detail.mts';
 import { cleanMargins, frame, plan, type Photo } from '../scripts/portraits/dots/browser/plan.mts';
 import { fitter, calmCloth } from '../scripts/portraits/dots/browser/fit.mts';
 import { trim } from '../scripts/portraits/dots/browser/trim.mts';
@@ -97,4 +98,32 @@ test('a speck can change only on clothing, while a continuous seam remains', () 
   grid[9] = 2;
   calmCloth(grid, 8, mask);
   expect(grid[9]).toBe(0);
+});
+
+test('face refinement protects hair, surrounding ink and larger grids', () => {
+  for (const cols of [8, 16, 32]) {
+    for (const cropped of [true, false]) {
+      const grid = new Uint8Array(2 * cols);
+      grid[1] = 127;
+      const field = (value = 0) => new Float32Array(cols * 6 * 24).fill(value);
+      const guide = { light: field(0.5), skin: field(), inside: field(), hair: field(), marks: field(1), cropped };
+      for (let y = 0; y < 3; y++) {
+        const start = y * cols * 6;
+        guide.inside.fill(1, start, start + 6);
+        guide.hair.fill(1, start, start + 3);
+      }
+      const expected = grid.slice();
+      if (cols !== 32) expected[0] = 8;
+      refineFace(grid, cols, 0, 0, guide, field(1), field(1));
+      expect(grid).toEqual(expected);
+    }
+  }
+});
+
+test('a flat face with no shadow evidence stays blank', () => {
+  const field = (value = 0) => new Float32Array(8 * 6 * 24).fill(value);
+  const grid = new Uint8Array(16);
+  const guide = { light: field(0.5), skin: field(), inside: field(1), hair: field(), marks: field(), cropped: true };
+  refineFace(grid, 8, 0, 0, guide, field(), field(1));
+  expect(grid).toEqual(new Uint8Array(16));
 });

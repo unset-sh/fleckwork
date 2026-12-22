@@ -21,7 +21,11 @@ function size() {
   const width = pre.textContent?.split('\n')[0].length;
   if (!width) return;
   const rows = pre.textContent!.split('\n').length;
-  const px = Math.min(78, (pre.parentElement!.clientWidth - 4) / (.6 * width), innerHeight * .68 / (1.175 * rows));
+  const px = Math.min(
+    78,
+    (pre.parentElement!.clientWidth - 4) / (0.6 * width),
+    (innerHeight * 0.68) / (1.175 * rows),
+  );
   pre.style.fontSize = Math.max(16, px) + 'px';
   pre.style.zoom = String(Math.min(1, px / 16));
 }
@@ -29,8 +33,16 @@ function draw(photo?: Photo) {
   if (!worker) return;
   const id = ++version;
   clear('Fitting dots…');
-  worker.postMessage({ photo, id, cols: cols.valueAsNumber, auto: framing.value === 'auto' });
+  worker.postMessage({
+    photo,
+    id,
+    cols: cols.valueAsNumber,
+    detail: detail.checked,
+    auto: framing.value === 'auto',
+  });
 }
+const detail = document.querySelector<HTMLInputElement>('[type=checkbox]')!;
+detail.onchange = () => draw();
 cols.oninput = () => draw();
 framing.onchange = () => draw();
 window.onresize = size;

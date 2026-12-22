@@ -77,6 +77,10 @@ in browser memory. No image is sent to the server.
   use single-dot changes with no shift search. From 12 to 24 columns,
   one pass removes isolated marks and holes inside confident clothing regions.
   This can erase buttons and small folds. Dots remain copyable Unicode text.
+* At 8 and 16 columns, `detail.mts` revisits dots inside the face outline
+  using local shadows and landmark evidence. It skips likely hair. Uncheck
+  **Face detail** to compare with the original fit at the same framing.
+  Choose full framing to retain the whole portrait at 8 columns.
 * The page uses JuliaMono at line height 1.175. The font is distributed
   under the included SIL Open Font License. MediaPipe Tasks Vision is
   Apache-2.0. Model and font sources are listed in `models.py`.
