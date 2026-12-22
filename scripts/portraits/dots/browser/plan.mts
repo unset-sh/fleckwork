@@ -374,5 +374,11 @@ export function plan(photo: Photo, cols: number, auto: boolean, detailPass = fal
           cropped: scale < 1,
         }
       : undefined;
-  return { ink: project(ink), face: project(face), fabricMask, rows, scale, evidence };
+  const headBox = {
+    cx: (cx * width) / w,
+    cy: (cy * height) / h,
+    width: (fw * zoom * width) / w,
+    height: (fh * zoom * height) / h,
+  };
+  return { ink: project(ink), face: project(face), fabricMask, rows, scale, evidence, headBox };
 }

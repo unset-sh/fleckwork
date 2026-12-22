@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { proportions } from '../scripts/portraits/dots/browser/proportions.mts';
 import { refineFace } from '../scripts/portraits/dots/browser/detail.mts';
 import { cleanMargins, frame, plan, type Photo } from '../scripts/portraits/dots/browser/plan.mts';
 import { fitter, calmCloth } from '../scripts/portraits/dots/browser/fit.mts';
@@ -175,4 +176,24 @@ test('magnification extends a strong feature without moving it or drawing on hai
     for (let y = 9; y < 12; y++) hair.fill(1, y * stride + (x + 1) * 3, y * stride + (x + 2) * 3);
     expect(render()(x + 1)).toBe(false);
   }
+});
+
+test('head expansion stays continuous and compresses the torso inside the same frame', () => {
+  const w = 48, h = 72;
+  const head = { cx: 24, cy: 24, width: 16, height: 20 };
+  const warp = proportions(w, h, head, 0.1);
+  expect(warp.shoulder - warp.neck).toBeCloseTo(3);
+  const y = Float32Array.from({ length: w * h }, (_, i) => Math.floor(i / w));
+  const x = y.map((_, i) => i % w);
+  const vertical = warp.project(y);
+  const horizontal = warp.project(x);
+  expect(vertical[24 * w]).toBeLessThan(24);
+  expect(horizontal[24 * w + 32]).toBeLessThan(32);
+  expect(horizontal[60 * w + 32]).toBeCloseTo(32);
+  for (let j = 1; j < h; j++) expect(vertical[j * w]).toBeGreaterThan(vertical[(j - 1) * w]);
+  for (let i = 1; i < w; i++) expect(horizontal[24 * w + i]).toBeGreaterThan(horizontal[24 * w + i - 1]);
+  expect(proportions(w, h, head, 0).project(y)).toBe(y);
+  const tight = proportions(w, h, { ...head, cy: 60 }, 0.2);
+  expect(h - tight.shoulder).toBeCloseTo(0.7 * (h - tight.neck));
+  expect(proportions(w, h, { ...head, cy: 65 }, 0.2).amount).toBe(0);
 });

@@ -52,7 +52,15 @@ export function fitter(bytes: Uint8Array) {
   const cost = raw.map((mask) =>
     Float32Array.from(smooth, (b) => mask.reduce((v, z, j) => v + z * b[inner[j]], 0)),
   );
-  return (ink: Plane, face: Plane, cols: number, rows: number, fabric?: Plane, evidence?: Evidence) => {
+  return (
+    ink: Plane,
+    face: Plane,
+    cols: number,
+    rows: number,
+    fabric?: Plane,
+    evidence?: Evidence,
+    reshape?: (field: Plane) => Plane,
+  ) => {
     const width = cols * W,
       height = rows * H,
       stride = width + 2 * P;
@@ -158,6 +166,24 @@ export function fitter(bytes: Uint8Array) {
           const option = attempt(x, y, 4);
           if (option.score < best.score) best = option;
         }
+    // For a proportion study keep the baseline registration fixed. Apply
+    // exactly the same spatial transform to the ink and its evidence.
+    if (reshape && (cols === 8 || cols === 16)) {
+      ink = reshape(ink);
+      face = reshape(face);
+      if (fabric) fabric = reshape(fabric);
+      if (evidence) {
+        evidence = {
+          cropped: evidence.cropped,
+          light: reshape(evidence.light),
+          skin: reshape(evidence.skin),
+          marks: reshape(evidence.marks),
+          hair: reshape(evidence.hair),
+          inside: reshape(evidence.inside),
+        };
+      }
+      best = attempt(best.dx, best.dy, 4);
+    }
     if (fabric) calmCloth(best.grid, cols, fabric, best.dx, best.dy);
     if (evidence) refineFace(best.grid, cols, best.dx, best.dy, evidence, ink, face);
     return Array.from({ length: rows }, (_, r) =>

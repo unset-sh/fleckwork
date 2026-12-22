@@ -88,3 +88,24 @@ in browser memory. No image is sent to the server.
 Run `bun test tests/dots.test.ts` for synthetic geometry and fitting tests.
 Run `bun run check` for the app suite. The browser build and its type check
 are separate because they use the locally cached MediaPipe declarations.
+
+### Optional head proportions experiment
+
+For an 8- or 16-column study, use the same plan for both fits. The last
+argument to the fitter is optional. The study page omits it by default.
+
+```ts
+import { proportions } from './browser/proportions.mts';
+
+const p = plan(photo, cols, false, true);
+const warp = proportions(cols * 6, p.rows * 12, p.headBox, 0.1);
+const before = fit(p.ink, p.face, cols, p.rows, p.fabricMask, p.evidence);
+const trial = fit(p.ink, p.face, cols, p.rows, p.fabricMask, p.evidence, warp.project);
+```
+
+The warp estimates the crown and neck from face landmarks, widens the
+head region and tapers through the shoulders. It keeps the baseline grid
+shift and compresses the area below the neck by at most 30%. The actual
+fractional enlargement is `warp.amount`. Hats and long hair can extend
+outside the estimated region. Enlargement can erase small features during
+refitting. There is no automatic selection of a winning size.
