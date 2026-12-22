@@ -149,3 +149,30 @@ test('a weak shadow cannot displace an existing dot on a 16-column face', () => 
   refineFace(grid, 16, 0, 0, guide, field(0.1), field(1));
   expect(grid[0]).toBe(1);
 });
+
+test('magnification extends a strong feature without moving it or drawing on hair', () => {
+  for (const cols of [8, 16]) {
+    const stride = cols * 6;
+    const field = (value = 0) => new Float32Array(stride * 24).fill(value);
+    const inside = field();
+    const marks = field();
+    const hair = field();
+    const x = cols === 8 ? 6 : 13;
+    for (let y = 0; y < 21; y++) {
+      const row = y * stride;
+      inside.fill(1, row, row + (cols + 1) * 3);
+      if (y >= 9 && y < 12) marks.fill(1, row + x * 3, row + x * 3 + 3);
+    }
+    const guide = { light: field(0.5), skin: field(), inside, hair, marks, cropped: false };
+    const render = () => {
+      const grid = new Uint8Array(2 * cols);
+      refineFace(grid, cols, 0, 0, guide, marks, field(1));
+      return (u: number) => Boolean(grid[u >> 1] & (u % 2 ? 128 : 64));
+    };
+    const expanded = render();
+    expect(expanded(x)).toBe(true);
+    expect(expanded(x + 1)).toBe(true);
+    for (let y = 9; y < 12; y++) hair.fill(1, y * stride + (x + 1) * 3, y * stride + (x + 2) * 3);
+    expect(render()(x + 1)).toBe(false);
+  }
+});

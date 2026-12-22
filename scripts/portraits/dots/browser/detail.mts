@@ -140,4 +140,33 @@ export function refineFace(
     if (draw) grid[e.cell] |= e.bit;
     else grid[e.cell] &= ~e.bit;
   }
+
+  // Sample a magnified view of the features around the face centroid.
+  // Keep the geometry and all fitted marks. Only extend a shadow into a
+  // blank dot when magnification brings new evidence across its threshold.
+  const crop = cols === 8 && guide.cropped;
+  if (crop ? peakMark >= 0.8 : peakMark < 0.9) return;
+  const scale = cols === 8 && !crop ? 1.5 : 1.15;
+  const cx = indices.reduce((sum, i) => sum + (i % w), 0) / count;
+  const cy = indices.reduce((sum, i) => sum + Math.floor(i / w), 0) / count;
+  const threshold = crop ? 0.7 : cols === 8 ? 0.6 : 0.5;
+  for (const [index, e] of edits.entries()) {
+    if (grid[e.cell] & e.bit) continue;
+    const i = indices[index];
+    const x = Math.floor(1.5 - dx + 3 * (cx + ((i % w) - cx) / scale));
+    const y = Math.floor(1.5 - dy + 3 * (cy + (Math.floor(i / w) - cy) / scale));
+    if (x < 1 || x >= 3 * w - 1 || y < 1 || y >= 3 * h - 1) continue;
+    const originalSignal = crop ? e.s : cols === 8 ? (e.m + e.tone) / 2 : e.m;
+    let signal = 0;
+    for (let v = y - 1; v <= y + 1; v++) {
+      for (let u = x - 1; u <= x + 1; u++) {
+        const p = v * 3 * w + u;
+        signal += crop ? guide.skin[p] : cols === 8 ? (guide.marks[p] + ink[p]) / 2 : guide.marks[p];
+      }
+    }
+    signal /= 9;
+    if (originalSignal < threshold && signal >= threshold && signal - originalSignal > 0.08) {
+      grid[e.cell] |= e.bit;
+    }
+  }
 }
