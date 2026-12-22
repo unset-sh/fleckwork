@@ -105,7 +105,7 @@ The page's **Drawing** menu starts on `browser/pen.mts`. **Glyph fit
   mean difference in ink, in percent, between drawn portraits and photographs
   at each of the 468 landmarks, for faces 15, 30 and 60 dots wide. It was
   measured on CC0 prints and drawings from the Cleveland Museum of Art, and
-  compared with only 59 photographs. Above 20 columns it can add at most half
+  compared with only 59 photographs. Above 20 columns it never lightens, and it can add at most half
   of the ink the photo already calls for. No artwork is included.
 
 ```ts

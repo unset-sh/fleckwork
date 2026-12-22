@@ -46,6 +46,8 @@ const sides = [
 const bits = [1, 8, 2, 16, 4, 32, 64, 128];
 // Face width in dots from which shadows get soft gradients
 const gradientSpan = 38;
+// Ordered thresholds, in sixteenths
+const scatter = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 // Planned ink of a completely filled cell
 const fullInk = 0.5;
 
@@ -600,11 +602,17 @@ export function pen(
       scale: frame.scale,
     });
     // Both planes use the same samples, so the artists' emphasis applies directly.
-    // It can only strengthen shading the photo already has.
+    // It never adds shading where the photo has none. Larger drawings also keep all the
+    // photo's shading, which holds beards, and fade out before the face outline shows.
+    const fade = shadeBody ? blur(inside, w, 0.07 * fw).map((v) => clip(2 * v - 1)) : inside;
     const lean = 0.9 + 0.6 * step(span, 24, 48);
-    const ink = guide.ink.map((v, i) =>
-      clip(v + Math.min(shadeBody ? 0.5 * v : v > 0.02 ? 1 : 0, lean * emphasis[i] * inside[i])),
-    );
+    const ink = guide.ink.map((v, i) => {
+      const change = lean * emphasis[i] * fade[i];
+      return clip(
+        v +
+          (shadeBody ? Math.max(0, Math.min(0.5 * v, change)) : Math.min(v > 0.02 ? 1 : 0, change)),
+      );
+    });
     const text = fit(ink, guide.face, cols, rows, undefined, guide.evidence).split('\n');
     const fitted = Uint8Array.from(dots, (_, i) => {
       // The plan fades out at the picture border, so the border repeats the dots beside it.
@@ -619,16 +627,22 @@ export function pen(
         if (figure[i] && !inFace[i] && !edge[i] && (shadeBody || dotHair[i] > 0.4))
           dots[i] = fitted[i];
     // Large faces have room for soft gradients instead of hard shadow edges.
-    const face =
+    const soft =
       span >= gradientSpan
         ? diffuse(
             dot(ink).map((v) => 1.08 * clip(v / fullInk) ** 1.25),
             W,
             Uint8Array.from(figure, (v, i) => (v && !edge[i] ? 1 : 0)),
           )
-        : fitted;
+        : undefined;
     if (tonal) {
-      for (let i = 0; i < dots.length; i++) if (inFace[i] && !edge[i]) dots[i] = face[i];
+      const centre = dot(fade);
+      for (let i = 0; i < dots.length; i++) {
+        if (!inFace[i] || edge[i]) continue;
+        // Scatter the change of texture, so no line follows the face outline.
+        const mix = (scatter[4 * (((i / W) | 0) % 4) + ((i % W) % 4)] + 0.5) / 16;
+        dots[i] = soft && centre[i] > mix ? soft[i] : fitted[i];
+      }
       facial.length = 0;
     }
   }
@@ -669,7 +683,7 @@ export function pen(
     const covered = [j - 1, j + 1, j + W].some(
       (q) => q >= 0 && q < dots.length && !inFace[q] && dots[q],
     );
-    if (!covered && !(tonal && span > 40)) dots[j] = 1;
+    if (!covered && !(tonal && shadeBody)) dots[j] = 1;
   });
 
   return Array.from({ length: rows }, (_, r) =>

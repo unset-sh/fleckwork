@@ -500,3 +500,21 @@ test('every width gets the shaded face, whatever the crop rounds to', () => {
     expect(lines[y][x]).toBe('\u28ff');
   }
 });
+
+test('larger drawings keep all the shading of the photo', () => {
+  const photo = sitter();
+  const cols = 40;
+  const f = compose(photo, cols, true);
+  let ink: Float32Array = new Float32Array();
+  let rows = 0;
+  pen(photo, cols, {
+    fit: (planned, _face, width, height) => {
+      ink = planned;
+      rows = height;
+      return Array(height).fill(' '.repeat(width)).join('\n');
+    },
+  });
+  const guide = plan(cut(photo, f), cols, false, true, { rows, scale: f.scale }).ink;
+  expect(ink.length).toBe(guide.length);
+  expect(ink.every((v, i) => v >= Math.min(1, guide[i]) - 1e-6)).toBe(true);
+});
