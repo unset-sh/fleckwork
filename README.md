@@ -1,12 +1,34 @@
-# Fleckwork
+<h1 align="center">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/readme/fleckwork-mobile-dark.png">
+    <source media="(max-width: 600px)" srcset="docs/readme/fleckwork-mobile-light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/fleckwork-dark.png">
+    <img src="docs/readme/fleckwork-light.png" width="100%" alt="fleckwork">
+  </picture>
+</h1>
 
-Fleckwork turns a local picture into Braille, ASCII, block or custom character art. Open an image, adjust the character size and colour strength, then download the result. This creates visual artwork with Braille symbols; it does not translate images into readable Braille. Source code lives in [`unset-sh/fleckwork`](https://github.com/unset-sh/fleckwork).
+<p align="center"><strong>Turn a picture into character art in your browser.</strong></p>
+<p align="center">
+  <a href="https://unset-sh.github.io/fleckwork/">Open fleckwork</a> ·
+  <a href="#run-locally">Run locally</a> ·
+  <a href="#understand-the-renderer">How it works</a>
+</p>
+
+Make a drawing with Braille dots, ASCII, blocks or your own characters. Your picture stays on your device.
 
 ## Make an image
 
-1. Choose **Open image**, or drag one PNG, JPEG or WebP onto the image preview.
-2. Set **Image size** in pixels for PNG or SVG. Set **Character grid** in columns and rows. Open **More options** to set character size, dot weight, spacing and colour. Use **Image** for photo adjustments. Each tab has its own **Reset** button.
-3. Switch between **Art**, **Adjusted** and **Original**, or drag the **Compare** slider, choose the export background and format, then select **Download**.
+1. Select **Open image** or drag a PNG, JPEG or WebP onto the preview.
+2. Choose **Art** for a dot drawing. Adjust the character grid, then use **Compare** to see the drawing alongside the original.
+3. Choose **Transparent**, **Light** or **Dark** for the background, select PNG or SVG, then choose **Download**.
+
+For a drawing you can paste as text, switch to **Adaptive**, try **256 columns** for fine detail and select **Copy text** or **Download TXT**.
+
+> Braille symbols form a visual pattern here. The artwork does not translate the image into readable Braille.
+
+**Image size** controls PNG and SVG dimensions in pixels. **Character grid** sets the columns and rows.
+Use **More options** for character size, dot weight, spacing and colour, or **Image** to adjust the photo.
+Each tab has its own **Reset** button. Switch between **Art**, **Adjusted** and **Original** to compare the results.
 
 ## Adaptive drawings
 
